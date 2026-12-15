@@ -112,12 +112,21 @@ class TouchpadView(context: Context) : View(context) {
         if (!isInteractive) return false
 
         val action = when (event.actionMasked) {
-            MotionEvent.ACTION_DOWN -> TouchAction.DOWN
+            MotionEvent.ACTION_DOWN -> {
+                parent?.requestDisallowInterceptTouchEvent(true)
+                TouchAction.DOWN
+            }
             MotionEvent.ACTION_POINTER_DOWN -> TouchAction.POINTER_DOWN
             MotionEvent.ACTION_MOVE -> TouchAction.MOVE
             MotionEvent.ACTION_POINTER_UP -> TouchAction.POINTER_UP
-            MotionEvent.ACTION_UP -> TouchAction.UP
-            MotionEvent.ACTION_CANCEL -> TouchAction.CANCEL
+            MotionEvent.ACTION_UP -> {
+                parent?.requestDisallowInterceptTouchEvent(false)
+                TouchAction.UP
+            }
+            MotionEvent.ACTION_CANCEL -> {
+                parent?.requestDisallowInterceptTouchEvent(false)
+                TouchAction.CANCEL
+            }
             else -> return true
         }
 
@@ -167,17 +176,19 @@ class TouchpadView(context: Context) : View(context) {
         }
     }
 
-    private fun isMouseEvent(event: MotionEvent): Boolean {
-        if (event.isFromSource(InputDevice.SOURCE_MOUSE) ||
-            event.isFromSource(InputDevice.SOURCE_MOUSE_RELATIVE)
-        ) {
-            return true
-        }
-        for (i in 0 until event.pointerCount) {
-            if (event.getToolType(i) == MotionEvent.TOOL_TYPE_MOUSE) {
+    companion object {
+        fun isMouseEvent(event: MotionEvent): Boolean {
+            if (event.isFromSource(InputDevice.SOURCE_MOUSE) ||
+                event.isFromSource(InputDevice.SOURCE_MOUSE_RELATIVE)
+            ) {
                 return true
             }
+            for (i in 0 until event.pointerCount) {
+                if (event.getToolType(i) == MotionEvent.TOOL_TYPE_MOUSE) {
+                    return true
+                }
+            }
+            return false
         }
-        return false
     }
 }
