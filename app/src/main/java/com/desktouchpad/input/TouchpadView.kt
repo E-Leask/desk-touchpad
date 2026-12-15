@@ -28,6 +28,7 @@ class TouchpadView(context: Context) : View(context) {
     private var onTapCallback: (Int) -> Unit = {}
 
     private var isInteractive: Boolean = true
+    private var currentSettings: TouchpadSettings = TouchpadSettings()
 
     private val gridPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = 0x1AFFFFFF
@@ -44,7 +45,7 @@ class TouchpadView(context: Context) : View(context) {
         style = Paint.Style.FILL
     }
 
-    private val engine = TouchpadGestureEngine(
+    private val engine: TouchpadGestureEngine = TouchpadGestureEngine(
         density = resources.displayMetrics.density,
         scheduler = DelayScheduler { delayMs, action ->
             val runnable = Runnable { action() }
@@ -65,14 +66,14 @@ class TouchpadView(context: Context) : View(context) {
             }
 
             override fun onButtonChanged(buttonMask: Int, pressed: Boolean) {
-                if (pressed && engine.settings.hapticFeedback) {
+                if (pressed && currentSettings.hapticFeedback) {
                     performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
                 }
                 onButtonChangedCallback(buttonMask, pressed)
             }
 
             override fun onTap(buttonMask: Int) {
-                if (engine.settings.hapticFeedback) {
+                if (currentSettings.hapticFeedback) {
                     performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
                 }
                 onTapCallback(buttonMask)
@@ -88,6 +89,7 @@ class TouchpadView(context: Context) : View(context) {
         onButtonChanged: (Int, Boolean) -> Unit,
         onTap: (Int) -> Unit,
     ) {
+        currentSettings = settings
         engine.settings = settings
         isInteractive = interactive
         onMoveCallback = onMove
