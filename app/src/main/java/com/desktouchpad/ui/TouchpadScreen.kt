@@ -1,0 +1,454 @@
+package com.desktouchpad.ui
+
+import android.view.HapticFeedbackConstants
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.DesktopWindows
+import androidx.compose.material.icons.filled.PowerSettingsNew
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
+import com.desktouchpad.input.TouchpadView
+import com.desktouchpad.model.BackendPreference
+import com.desktouchpad.model.ConnectionState
+import com.desktouchpad.model.MouseButton
+import com.desktouchpad.model.TouchpadSettings
+import com.desktouchpad.ui.theme.AccentAmber
+import com.desktouchpad.ui.theme.AccentGreen
+import com.desktouchpad.ui.theme.AccentRed
+import com.desktouchpad.ui.theme.BorderSubtle
+import com.desktouchpad.ui.theme.SurfaceButton
+import com.desktouchpad.ui.theme.SurfaceButtonPressed
+import com.desktouchpad.ui.theme.SurfaceDeep
+import com.desktouchpad.ui.theme.SurfacePad
+
+@Composable
+fun TouchpadScreen(
+    connectionState: ConnectionState,
+    settings: TouchpadSettings,
+    hasExternalDisplay: Boolean,
+    onMove: (Int, Int) -> Unit,
+    onScroll: (Int, Int) -> Unit,
+    onGestureButtonChanged: (Int, Boolean) -> Unit,
+    onGestureTap: (Int) -> Unit,
+    onBarButtonChanged: (Int, Boolean) -> Unit,
+    onConnect: () -> Unit,
+    onDisconnect: () -> Unit,
+    onRequestShizukuPermission: () -> Unit,
+    onUpdateSettings: (TouchpadSettings) -> Unit,
+    onBackendChanged: (BackendPreference) -> Unit,
+) {
+    var showSettings by remember { mutableStateOf(false) }
+    val isConnected = connectionState is ConnectionState.Connected
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(SurfaceDeep)
+            .windowInsetsPadding(WindowInsets.safeDrawing)
+            .padding(horizontal = 10.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        // Compact Top Status Bar
+        StatusHeader(
+            connectionState = connectionState,
+            hasExternalDisplay = hasExternalDisplay,
+            onTogglePower = {
+                if (isConnected) onDisconnect() else onConnect()
+            },
+            onOpenSettings = { showSettings = true },
+        )
+
+        // Main Touchpad Area
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1f)
+                .clip(RoundedCornerShape(18.dp))
+                .background(SurfacePad)
+                .border(1.dp, BorderSubtle, RoundedCornerShape(18.dp)),
+        ) {
+            AndroidView(
+                modifier = Modifier.fillMaxSize(),
+                factory = { context -> TouchpadView(context) },
+                update = { view ->
+                    view.configure(
+                        settings = settings,
+                        interactive = isConnected,
+                        onMove = onMove,
+                        onScroll = onScroll,
+                        onButtonChanged = onGestureButtonChanged,
+                        onTap = onGestureTap,
+                    )
+                },
+            )
+
+            if (isConnected) {
+                Text(
+                    text = "1-finger move/tap · 2-finger scroll/right-click · 3-finger middle-click",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f),
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .padding(bottom = 12.dp, start = 16.dp, end = 16.dp),
+                )
+            } else {
+                ConnectionOverlay(
+                    connectionState = connectionState,
+                    onConnect = onConnect,
+                    onRequestShizukuPermission = onRequestShizukuPermission,
+                    onOpenSettings = { showSettings = true },
+                    modifier = Modifier.align(Alignment.Center),
+                )
+            }
+        }
+
+        // Dedicated Bottom Left / Right Click Button Bar
+        MouseButtonBar(
+            enabled = isConnected,
+            hapticEnabled = settings.hapticFeedback,
+            onLeftChanged = { pressed -> onBarButtonChanged(MouseButton.LEFT, pressed) },
+            onRightChanged = { pressed -> onBarButtonChanged(MouseButton.RIGHT, pressed) },
+        )
+    }
+
+    if (showSettings) {
+        SettingsSheet(
+            settings = settings,
+            onUpdateSettings = onUpdateSettings,
+            onBackendChanged = onBackendChanged,
+            onDismiss = { showSettings = false },
+        )
+    }
+}
+
+@Composable
+private fun StatusHeader(
+    connectionState: ConnectionState,
+    hasExternalDisplay: Boolean,
+    onTogglePower: () -> Unit,
+    onOpenSettings: () -> Unit,
+) {
+    val (dotColor, statusText) = when (connectionState) {
+        is ConnectionState.Connected -> AccentGreen to "Mouse Active (${connectionState.backend.displayName})"
+        is ConnectionState.Connecting -> AccentAmber to connectionState.detail
+        is ConnectionState.ShizukuPermissionRequired -> AccentAmber to "Shizuku Permission Needed"
+        is ConnectionState.Error -> AccentRed to connectionState.title
+        is ConnectionState.Disconnected -> Color(0xFF64748B) to "Mouse Disconnected"
+    }
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.weight(1f),
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(10.dp)
+                    .clip(CircleShape)
+                    .background(dotColor),
+            )
+            Text(
+                text = statusText,
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onBackground,
+                maxLines = 1,
+            )
+            if (hasExternalDisplay) {
+                Surface(
+                    shape = RoundedCornerShape(999.dp),
+                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.16f),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)),
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.DesktopWindows,
+                            contentDescription = "External display connected",
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(13.dp),
+                        )
+                        Text(
+                            text = "Desktop",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                    }
+                }
+            }
+        }
+
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = onTogglePower) {
+                Icon(
+                    imageVector = if (connectionState is ConnectionState.Connected) {
+                        Icons.Default.PowerSettingsNew
+                    } else {
+                        Icons.Default.Refresh
+                    },
+                    contentDescription = if (connectionState is ConnectionState.Connected) {
+                        "Disconnect virtual mouse"
+                    } else {
+                        "Connect virtual mouse"
+                    },
+                    tint = if (connectionState is ConnectionState.Connected) {
+                        AccentGreen
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    },
+                )
+            }
+            IconButton(onClick = onOpenSettings) {
+                Icon(
+                    imageVector = Icons.Default.Settings,
+                    contentDescription = "Touchpad settings",
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ConnectionOverlay(
+    connectionState: ConnectionState,
+    onConnect: () -> Unit,
+    onRequestShizukuPermission: () -> Unit,
+    onOpenSettings: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Card(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(24.dp),
+        colors = CardDefaults.cardColors(containerColor = SurfaceButton.copy(alpha = 0.96f)),
+        border = BorderStroke(1.dp, BorderSubtle),
+        shape = RoundedCornerShape(20.dp),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(20.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            when (connectionState) {
+                is ConnectionState.Connecting -> {
+                    CircularProgressIndicator(modifier = Modifier.size(32.dp), strokeWidth = 3.dp)
+                    Text(
+                        text = connectionState.detail,
+                        style = MaterialTheme.typography.bodyMedium,
+                        textAlign = TextAlign.Center,
+                    )
+                }
+
+                is ConnectionState.ShizukuPermissionRequired -> {
+                    Text(
+                        text = "Grant Shizuku Permission",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    Text(
+                        text = "DeskTouchpad uses Shizuku to register a virtual `/dev/uhid` mouse device for Android Desktop Mode without requiring root.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center,
+                    )
+                    Button(onClick = onRequestShizukuPermission) {
+                        Text("Allow Shizuku Access")
+                    }
+                }
+
+                is ConnectionState.Error -> {
+                    Text(
+                        text = connectionState.title,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = AccentRed,
+                        textAlign = TextAlign.Center,
+                    )
+                    Text(
+                        text = connectionState.message,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center,
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Button(onClick = onConnect) {
+                            Text("Retry")
+                        }
+                        OutlinedButton(onClick = onOpenSettings) {
+                            Text("Backend Settings")
+                        }
+                    }
+                }
+
+                is ConnectionState.Disconnected -> {
+                    Text(
+                        text = "Virtual Mouse Paused",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    Text(
+                        text = "Tap Connect to create the virtual mouse device for Desktop Mode.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center,
+                    )
+                    Button(onClick = onConnect) {
+                        Text("Connect Mouse")
+                    }
+                }
+
+                is ConnectionState.Connected -> Unit
+            }
+        }
+    }
+}
+
+@Composable
+private fun MouseButtonBar(
+    enabled: Boolean,
+    hapticEnabled: Boolean,
+    onLeftChanged: (Boolean) -> Unit,
+    onRightChanged: (Boolean) -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(92.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        TouchpadClickButton(
+            label = "Left Click",
+            enabled = enabled,
+            hapticEnabled = hapticEnabled,
+            onPressedChanged = onLeftChanged,
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxHeight(),
+        )
+        TouchpadClickButton(
+            label = "Right Click",
+            enabled = enabled,
+            hapticEnabled = hapticEnabled,
+            onPressedChanged = onRightChanged,
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxHeight(),
+        )
+    }
+}
+
+@Composable
+private fun TouchpadClickButton(
+    label: String,
+    enabled: Boolean,
+    hapticEnabled: Boolean,
+    onPressedChanged: (Boolean) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    var pressed by remember { mutableStateOf(false) }
+    val view = LocalView.current
+
+    Box(
+        modifier = modifier
+            .clip(RoundedCornerShape(16.dp))
+            .background(
+                when {
+                    !enabled -> SurfaceButton.copy(alpha = 0.45f)
+                    pressed -> SurfaceButtonPressed
+                    else -> SurfaceButton
+                }
+            )
+            .border(
+                width = 1.dp,
+                color = if (pressed && enabled) MaterialTheme.colorScheme.primary else BorderSubtle,
+                shape = RoundedCornerShape(16.dp),
+            )
+            .pointerInput(enabled, hapticEnabled) {
+                if (!enabled) return@pointerInput
+                awaitEachGesture {
+                    awaitFirstDown(requireUnconsumed = false)
+                    pressed = true
+                    if (hapticEnabled) {
+                        view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                    }
+                    onPressedChanged(true)
+                    try {
+                        waitForUpOrCancellation()
+                    } finally {
+                        pressed = false
+                        onPressedChanged(false)
+                    }
+                }
+            },
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.Medium,
+            color = if (enabled) {
+                MaterialTheme.colorScheme.onSurface
+            } else {
+                MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
+            },
+        )
+    }
+}
