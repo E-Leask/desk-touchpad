@@ -76,6 +76,7 @@ fun TouchpadScreen(
     onScroll: (Int, Int) -> Unit,
     onGestureTap: (Int) -> Unit,
     onBarButtonChanged: (Int, Boolean) -> Unit,
+    onJumpToDesktop: () -> Unit,
     onConnect: () -> Unit,
     onDisconnect: () -> Unit,
     onRequestShizukuPermission: () -> Unit,
@@ -97,6 +98,7 @@ fun TouchpadScreen(
         StatusHeader(
             connectionState = connectionState,
             hasExternalDisplay = hasExternalDisplay,
+            onJumpToDesktop = onJumpToDesktop,
             onTogglePower = {
                 if (isConnected) onDisconnect() else onConnect()
             },
@@ -170,15 +172,17 @@ fun TouchpadScreen(
 private fun StatusHeader(
     connectionState: ConnectionState,
     hasExternalDisplay: Boolean,
+    onJumpToDesktop: () -> Unit,
     onTogglePower: () -> Unit,
     onOpenSettings: () -> Unit,
 ) {
+    val isConnected = connectionState is ConnectionState.Connected
     val (dotColor, statusText) = when (connectionState) {
-        is ConnectionState.Connected -> AccentGreen to "Mouse Active (${connectionState.backend.displayName})"
+        is ConnectionState.Connected -> AccentGreen to "Active (${connectionState.backend.displayName})"
         is ConnectionState.Connecting -> AccentAmber to connectionState.detail
-        is ConnectionState.ShizukuPermissionRequired -> AccentAmber to "Shizuku Permission Needed"
+        is ConnectionState.ShizukuPermissionRequired -> AccentAmber to "Shizuku Permission"
         is ConnectionState.Error -> AccentRed to connectionState.title
-        is ConnectionState.Disconnected -> Color(0xFF64748B) to "Mouse Disconnected"
+        is ConnectionState.Disconnected -> Color(0xFF64748B) to "Disconnected"
     }
 
     Row(
@@ -205,47 +209,70 @@ private fun StatusHeader(
                 color = MaterialTheme.colorScheme.onBackground,
                 maxLines = 1,
             )
-            if (hasExternalDisplay) {
+        }
+
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            if (isConnected) {
                 Surface(
+                    onClick = onJumpToDesktop,
                     shape = RoundedCornerShape(999.dp),
-                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.16f),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)),
+                    color = if (hasExternalDisplay) {
+                        MaterialTheme.colorScheme.primary.copy(alpha = 0.20f)
+                    } else {
+                        SurfaceButton
+                    },
+                    border = BorderStroke(
+                        1.dp,
+                        if (hasExternalDisplay) {
+                            MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)
+                        } else {
+                            BorderSubtle
+                        },
+                    ),
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(5.dp),
                     ) {
                         Icon(
                             imageVector = Icons.Default.DesktopWindows,
-                            contentDescription = "External display connected",
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(13.dp),
+                            contentDescription = "Send cursor to Desktop monitor",
+                            tint = if (hasExternalDisplay) {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            },
+                            modifier = Modifier.size(15.dp),
                         )
                         Text(
-                            text = "Desktop",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.primary,
+                            text = "To Desktop",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = if (hasExternalDisplay) {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            },
                         )
                     }
                 }
             }
-        }
-
-        Row(verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onTogglePower) {
                 Icon(
-                    imageVector = if (connectionState is ConnectionState.Connected) {
+                    imageVector = if (isConnected) {
                         Icons.Default.PowerSettingsNew
                     } else {
                         Icons.Default.Refresh
                     },
-                    contentDescription = if (connectionState is ConnectionState.Connected) {
+                    contentDescription = if (isConnected) {
                         "Disconnect virtual mouse"
                     } else {
                         "Connect virtual mouse"
                     },
-                    tint = if (connectionState is ConnectionState.Connected) {
+                    tint = if (isConnected) {
                         AccentGreen
                     } else {
                         MaterialTheme.colorScheme.onSurfaceVariant

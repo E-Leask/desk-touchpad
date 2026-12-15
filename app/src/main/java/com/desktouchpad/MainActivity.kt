@@ -69,6 +69,18 @@ class MainActivity : ComponentActivity() {
                     }
                 }
 
+                LaunchedEffect(connectionState, hasExternalDisplay) {
+                    if (connectionState is ConnectionState.Connected &&
+                        hasExternalDisplay &&
+                        settingsFlow.value.autoJumpToDesktop
+                    ) {
+                        backendManager.jumpToDesktop(
+                            direction = settingsFlow.value.desktopDirection,
+                            initialDelayMs = 350L,
+                        )
+                    }
+                }
+
                 TouchpadScreen(
                     connectionState = connectionState,
                     settings = settings,
@@ -77,6 +89,12 @@ class MainActivity : ComponentActivity() {
                     onScroll = backendManager::sendScroll,
                     onGestureTap = backendManager::tapGestureButton,
                     onBarButtonChanged = backendManager::setBarButton,
+                    onJumpToDesktop = {
+                        backendManager.jumpToDesktop(
+                            direction = settingsFlow.value.desktopDirection,
+                            initialDelayMs = 180L,
+                        )
+                    },
                     onConnect = { backendManager.connect(settingsFlow.value.backendPreference) },
                     onDisconnect = backendManager::disconnect,
                     onRequestShizukuPermission = backendManager::requestShizukuPermission,

@@ -53,4 +53,25 @@ class UhidUserService : IUhidMouseService.Stub {
     }
 
     override fun getLastError(): String? = lastError
+
+    override fun detectDesktopDirection(): String? {
+        return try {
+            val proc = ProcessBuilder("dumpsys", "input")
+                .redirectErrorStream(true)
+                .start()
+            var detected: String? = null
+            proc.inputStream.bufferedReader().useLines { lines ->
+                for (line in lines) {
+                    if (line.contains("displayId(0)") && line.contains("AdjacentDisplays")) {
+                        detected = DisplayTopologyParser.parsePrimaryAdjacentDirection(line)?.name
+                        break
+                    }
+                }
+            }
+            proc.destroy()
+            detected
+        } catch (_: Throwable) {
+            null
+        }
+    }
 }

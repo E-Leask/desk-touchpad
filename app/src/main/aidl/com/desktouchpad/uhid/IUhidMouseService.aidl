@@ -7,4 +7,5 @@ interface IUhidMouseService {
     boolean isMouseOpen() = 3;
     void sendReport(int buttons, int dx, int dy, int vScroll, int hScroll) = 4;
     String getLastError() = 5;
+    String detectDesktopDirection() = 6;
 }

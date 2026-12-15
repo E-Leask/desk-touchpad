@@ -12,6 +12,10 @@ class SettingsStore(context: Context) {
         val backend = runCatching { BackendPreference.valueOf(backendName ?: "") }
             .getOrDefault(BackendPreference.AUTO)
 
+        val directionName = prefs.getString(KEY_DESKTOP_DIRECTION, DesktopDirection.AUTO.name)
+        val direction = runCatching { DesktopDirection.valueOf(directionName ?: "") }
+            .getOrDefault(DesktopDirection.AUTO)
+
         return TouchpadSettings(
             pointerSensitivity = prefs.getFloat(KEY_POINTER_SENSITIVITY, 1.8f).coerceIn(0.4f, 5.0f),
             pointerAcceleration = prefs.getBoolean(KEY_POINTER_ACCEL, true),
@@ -20,6 +24,8 @@ class SettingsStore(context: Context) {
             tapToClick = prefs.getBoolean(KEY_TAP_TO_CLICK, true),
             hapticFeedback = prefs.getBoolean(KEY_HAPTIC_FEEDBACK, true),
             keepScreenOn = prefs.getBoolean(KEY_KEEP_SCREEN_ON, true),
+            autoJumpToDesktop = prefs.getBoolean(KEY_AUTO_JUMP_DESKTOP, true),
+            desktopDirection = direction,
             backendPreference = backend,
         )
     }
@@ -33,6 +39,8 @@ class SettingsStore(context: Context) {
             .putBoolean(KEY_TAP_TO_CLICK, settings.tapToClick)
             .putBoolean(KEY_HAPTIC_FEEDBACK, settings.hapticFeedback)
             .putBoolean(KEY_KEEP_SCREEN_ON, settings.keepScreenOn)
+            .putBoolean(KEY_AUTO_JUMP_DESKTOP, settings.autoJumpToDesktop)
+            .putString(KEY_DESKTOP_DIRECTION, settings.desktopDirection.name)
             .putString(KEY_BACKEND, settings.backendPreference.name)
             .apply()
     }
@@ -46,6 +54,8 @@ class SettingsStore(context: Context) {
         const val KEY_TAP_TO_CLICK = "tap_to_click"
         const val KEY_HAPTIC_FEEDBACK = "haptic_feedback"
         const val KEY_KEEP_SCREEN_ON = "keep_screen_on"
+        const val KEY_AUTO_JUMP_DESKTOP = "auto_jump_to_desktop"
+        const val KEY_DESKTOP_DIRECTION = "desktop_direction"
         const val KEY_BACKEND = "backend_preference"
     }
 }

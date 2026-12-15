@@ -9,6 +9,7 @@ import com.desktouchpad.BuildConfig
 import com.desktouchpad.model.ActiveBackend
 import com.desktouchpad.model.BackendPreference
 import com.desktouchpad.model.ConnectionState
+import com.desktouchpad.model.DesktopDirection
 import com.desktouchpad.model.MouseButton
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -236,41 +237,109 @@ class MouseBackendManager(private val appContext: Context) {
         enqueueReport(releasedMask, 0, 0, 0, 0)
     }
 
+    /**
+     * Sends a smooth burst of relative moves across the phone's display boundary so the
+     * cursor crosses onto the adjacent external Desktop Mode display without requiring any
+     * finger contact on the phone touchscreen.
+     */
+    fun jumpToDesktop(direction: DesktopDirection, initialDelayMs: Long = 180L) {
+        ioExecutor.execute {
+            if (activeBackend == null) return@execute
+            if (initialDelayMs > 0L) {
+                runCatching { Thread.sleep(initialDelayMs) }
+            }
+            if (activeBackend == null) return@execute
+
+            val resolved = resolveDesktopDirection(direction)
+            val (stepX, stepY) = when (resolved) {
+                DesktopDirection.RIGHT -> WARP_STEP_PX to 0
+                DesktopDirection.LEFT -> -WARP_STEP_PX to 0
+                DesktopDirection.TOP -> 0 to -WARP_STEP_PX
+                DesktopDirection.BOTTOM -> 0 to WARP_STEP_PX
+                DesktopDirection.AUTO -> WARP_STEP_PX to 0
+            }
+
+            repeat(WARP_STEPS) {
+                if (activeBackend == null) return@execute
+                writeReportNow(MouseButton.NONE, stepX, stepY, 0, 0)
+                runCatching { Thread.sleep(WARP_STEP_DELAY_MS) }
+            }
+        }
+    }
+
+    private fun resolveDesktopDirection(requested: DesktopDirection): DesktopDirection {
+        if (requested != DesktopDirection.AUTO) return requested
+        val detectedName = when (activeBackend) {
+            ActiveBackend.SHIZUKU -> runCatching { shizukuService?.detectDesktopDirection() }.getOrNull()
+            ActiveBackend.ROOT -> detectDesktopDirectionViaRoot()
+            null -> null
+        }
+        val detected = detectedName?.let { name ->
+            runCatching { DesktopDirection.valueOf(name) }.getOrNull()
+        }
+        return detected ?: DesktopDirection.RIGHT
+    }
+
+    private fun detectDesktopDirectionViaRoot(): String? {
+        return try {
+            val proc = ProcessBuilder("su", "-c", "dumpsys input")
+                .redirectErrorStream(true)
+                .start()
+            var detected: String? = null
+            proc.inputStream.bufferedReader().useLines { lines ->
+                for (line in lines) {
+                    if (line.contains("displayId(0)") && line.contains("AdjacentDisplays")) {
+                        detected = DisplayTopologyParser.parsePrimaryAdjacentDirection(line)?.name
+                        break
+                    }
+                }
+            }
+            proc.destroy()
+            detected
+        } catch (_: Throwable) {
+            null
+        }
+    }
+
     private fun currentButtonMask(): Int = synchronized(buttonLock) { barButtons or gestureButtons }
 
     private fun enqueueReport(buttons: Int, dx: Int, dy: Int, vScroll: Int, hScroll: Int) {
         if (activeBackend == null) return
         ioExecutor.execute {
-            when (activeBackend) {
-                ActiveBackend.SHIZUKU -> {
-                    val svc = shizukuService ?: return@execute
-                    try {
-                        svc.sendReport(buttons, dx, dy, vScroll, hScroll)
-                    } catch (_: Throwable) {
-                        // Service died; binder listener will update state.
-                    }
+            writeReportNow(buttons, dx, dy, vScroll, hScroll)
+        }
+    }
+
+    private fun writeReportNow(buttons: Int, dx: Int, dy: Int, vScroll: Int, hScroll: Int) {
+        when (activeBackend) {
+            ActiveBackend.SHIZUKU -> {
+                val svc = shizukuService ?: return
+                try {
+                    svc.sendReport(buttons, dx, dy, vScroll, hScroll)
+                } catch (_: Throwable) {
+                    // Service died; binder listener will update state.
                 }
-                ActiveBackend.ROOT -> {
-                    val out = rootOutput ?: return@execute
-                    try {
-                        out.writeByte(RootUhidBridge.CMD_REPORT)
-                        out.writeByte(buttons and 0x1F)
-                        out.writeShort(dx.coerceIn(-32767, 32767))
-                        out.writeShort(dy.coerceIn(-32767, 32767))
-                        out.writeByte(vScroll.coerceIn(-127, 127))
-                        out.writeByte(hScroll.coerceIn(-127, 127))
-                        out.flush()
-                    } catch (_: Throwable) {
-                        closeRootLocked()
-                        activeBackend = null
-                        _state.value = ConnectionState.Error(
-                            title = "Root Bridge Stopped",
-                            message = "The root UHID helper process exited unexpectedly.",
-                        )
-                    }
-                }
-                null -> Unit
             }
+            ActiveBackend.ROOT -> {
+                val out = rootOutput ?: return
+                try {
+                    out.writeByte(RootUhidBridge.CMD_REPORT)
+                    out.writeByte(buttons and 0x1F)
+                    out.writeShort(dx.coerceIn(-32767, 32767))
+                    out.writeShort(dy.coerceIn(-32767, 32767))
+                    out.writeByte(vScroll.coerceIn(-127, 127))
+                    out.writeByte(hScroll.coerceIn(-127, 127))
+                    out.flush()
+                } catch (_: Throwable) {
+                    closeRootLocked()
+                    activeBackend = null
+                    _state.value = ConnectionState.Error(
+                        title = "Root Bridge Stopped",
+                        message = "The root UHID helper process exited unexpectedly.",
+                    )
+                }
+            }
+            null -> Unit
         }
     }
 
@@ -432,5 +501,8 @@ class MouseBackendManager(private val appContext: Context) {
     private companion object {
         const val DEVICE_NAME = "DeskTouchpad Virtual Mouse"
         const val SHIZUKU_PERMISSION_REQUEST_CODE = 1001
+        const val WARP_STEP_PX = 240
+        const val WARP_STEPS = 14
+        const val WARP_STEP_DELAY_MS = 8L
     }
 }

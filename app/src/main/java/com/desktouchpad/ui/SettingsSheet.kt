@@ -2,6 +2,8 @@ package com.desktouchpad.ui
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -23,11 +25,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.desktouchpad.BuildConfig
 import com.desktouchpad.model.BackendPreference
+import com.desktouchpad.model.DesktopDirection
 import com.desktouchpad.model.TouchpadSettings
 import java.util.Locale
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun SettingsSheet(
     settings: TouchpadSettings,
@@ -115,6 +119,38 @@ fun SettingsSheet(
 
             HorizontalDivider(color = MaterialTheme.colorScheme.outline)
 
+            ToggleRow(
+                title = "Auto-Jump Cursor to Desktop",
+                subtitle = "Automatically move pointer onto external monitor when connecting",
+                checked = settings.autoJumpToDesktop,
+                onCheckedChange = { onUpdateSettings(settings.copy(autoJumpToDesktop = it)) },
+            )
+
+            Text(
+                text = "Desktop Monitor Position",
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Medium,
+            )
+            FlowRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                DesktopDirection.entries.forEach { dir ->
+                    FilterChip(
+                        selected = settings.desktopDirection == dir,
+                        onClick = { onUpdateSettings(settings.copy(desktopDirection = dir)) },
+                        label = { Text(dir.displayName) },
+                    )
+                }
+            }
+            Text(
+                text = "Direction from your phone screen to the external monitor (Auto reads Android's display arrangement).",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+
+            HorizontalDivider(color = MaterialTheme.colorScheme.outline)
+
             Text(
                 text = "UHID Mouse Backend",
                 style = MaterialTheme.typography.titleSmall,
@@ -145,6 +181,14 @@ fun SettingsSheet(
             Text(
                 text = "Auto tries Shizuku (Wireless ADB, no root needed) first and falls back to Root (`su`) to create a real Linux `/dev/uhid` mouse device.",
                 style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+
+            HorizontalDivider(color = MaterialTheme.colorScheme.outline)
+
+            Text(
+                text = "DeskTouchpad v${BuildConfig.VERSION_NAME}",
+                style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
 

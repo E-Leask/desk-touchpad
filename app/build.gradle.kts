@@ -4,6 +4,21 @@ plugins {
     alias(libs.plugins.kotlin.compose)
 }
 
+fun resolveGitShortSha(): String {
+    return try {
+        val process = ProcessBuilder("git", "rev-parse", "--short", "HEAD")
+            .directory(rootProject.projectDir)
+            .redirectErrorStream(true)
+            .start()
+        val sha = process.inputStream.bufferedReader().readText().trim()
+        if (process.waitFor() == 0 && sha.matches(Regex("[0-9a-fA-F]{6,12}"))) sha else "dev"
+    } catch (_: Exception) {
+        "dev"
+    }
+}
+
+val gitShortSha = resolveGitShortSha()
+
 android {
     namespace = "com.desktouchpad"
     compileSdk = 35
@@ -13,7 +28,9 @@ android {
         minSdk = 29
         targetSdk = 35
         versionCode = 1
-        versionName = "0.1.0"
+        versionName = "0.1.0-$gitShortSha"
+
+        buildConfigField("String", "GIT_SHA", "\"$gitShortSha\"")
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

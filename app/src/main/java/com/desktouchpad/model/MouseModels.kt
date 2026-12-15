@@ -20,6 +20,14 @@ enum class ActiveBackend(val displayName: String) {
     ROOT("Root"),
 }
 
+enum class DesktopDirection(val displayName: String) {
+    AUTO("Auto"),
+    RIGHT("Right"),
+    LEFT("Left"),
+    TOP("Top"),
+    BOTTOM("Bottom"),
+}
+
 sealed interface ConnectionState {
     data object Disconnected : ConnectionState
     data class Connecting(val detail: String = "Creating virtual mouse…") : ConnectionState
@@ -40,5 +48,7 @@ data class TouchpadSettings(
     val tapToClick: Boolean = true,
     val hapticFeedback: Boolean = true,
     val keepScreenOn: Boolean = true,
+    val autoJumpToDesktop: Boolean = true,
+    val desktopDirection: DesktopDirection = DesktopDirection.AUTO,
     val backendPreference: BackendPreference = BackendPreference.AUTO,
 )
