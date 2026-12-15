@@ -18,7 +18,6 @@ class SettingsStore(context: Context) {
             scrollSensitivity = prefs.getFloat(KEY_SCROLL_SENSITIVITY, 1.2f).coerceIn(0.4f, 4.0f),
             naturalScroll = prefs.getBoolean(KEY_NATURAL_SCROLL, true),
             tapToClick = prefs.getBoolean(KEY_TAP_TO_CLICK, true),
-            tapAndDrag = prefs.getBoolean(KEY_TAP_AND_DRAG, true),
             hapticFeedback = prefs.getBoolean(KEY_HAPTIC_FEEDBACK, true),
             keepScreenOn = prefs.getBoolean(KEY_KEEP_SCREEN_ON, true),
             backendPreference = backend,
@@ -32,7 +31,6 @@ class SettingsStore(context: Context) {
             .putFloat(KEY_SCROLL_SENSITIVITY, settings.scrollSensitivity)
             .putBoolean(KEY_NATURAL_SCROLL, settings.naturalScroll)
             .putBoolean(KEY_TAP_TO_CLICK, settings.tapToClick)
-            .putBoolean(KEY_TAP_AND_DRAG, settings.tapAndDrag)
             .putBoolean(KEY_HAPTIC_FEEDBACK, settings.hapticFeedback)
             .putBoolean(KEY_KEEP_SCREEN_ON, settings.keepScreenOn)
             .putString(KEY_BACKEND, settings.backendPreference.name)
@@ -46,7 +44,6 @@ class SettingsStore(context: Context) {
         const val KEY_SCROLL_SENSITIVITY = "scroll_sensitivity"
         const val KEY_NATURAL_SCROLL = "natural_scroll"
         const val KEY_TAP_TO_CLICK = "tap_to_click"
-        const val KEY_TAP_AND_DRAG = "tap_and_drag"
         const val KEY_HAPTIC_FEEDBACK = "haptic_feedback"
         const val KEY_KEEP_SCREEN_ON = "keep_screen_on"
         const val KEY_BACKEND = "backend_preference"

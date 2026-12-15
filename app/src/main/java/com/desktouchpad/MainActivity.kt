@@ -73,7 +73,6 @@ class MainActivity : ComponentActivity() {
                     hasExternalDisplay = hasExternalDisplay,
                     onMove = backendManager::sendMove,
                     onScroll = backendManager::sendScroll,
-                    onGestureButtonChanged = backendManager::setGestureButton,
                     onGestureTap = backendManager::tapGestureButton,
                     onBarButtonChanged = backendManager::setBarButton,
                     onConnect = { backendManager.connect(settingsFlow.value.backendPreference) },

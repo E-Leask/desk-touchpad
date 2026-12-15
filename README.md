@@ -12,16 +12,16 @@ When opened, **DeskTouchpad** registers a genuine kernel-level virtual HID mouse
 - **No-Root Shizuku Support + Root Fallback**:
   - **Shizuku (Recommended, no root needed)**: Runs a `UserService` as ADB `shell` (UID 2000) to access `/dev/uhid` via Wireless Debugging.
   - **Root (`su`) Fallback**: Automatically falls back to `su` + `app_process` on rooted devices when Shizuku isn't running.
-- **Full Laptop Touchpad Gestures**:
+- **Laptop Touchpad Gestures**:
   - **1-finger drag**: Move pointer (with density normalization, sub-pixel accumulation, and velocity acceleration)
-  - **1-finger tap**: Left click
-  - **Double-tap & hold (Tap-and-Drag)**: Drag windows, files, or select text
+  - **1-finger tap**: Instant left click (zero latency)
   - **2-finger tap**: Right click
   - **2-finger drag**: Vertical & horizontal scrolling (natural or classic direction)
   - **3-finger tap**: Middle click
 - **Dedicated Left / Right Click Button Bar**:
-  - Ergonomic bottom buttons that work independently alongside the touchpad surface—hold **Left Click** with one thumb while dragging on the touchpad with another finger.
+  - Ergonomic bottom buttons that work independently alongside the touchpad surface—hold **Left Click** with one thumb while sliding on the touchpad with another finger to drag windows or select text.
 - **Desktop-Mode Friendly**:
+  - Ignores mouse pointer events over the touchpad surface and Left/Right click bar so the cursor can freely pass onto the phone screen without triggering feedback loops
   - Detects when an external monitor is attached (`Desktop` badge)
   - Excludes Android's edge-back gesture over the touchpad area
   - Keeps the phone screen awake while the virtual mouse is active

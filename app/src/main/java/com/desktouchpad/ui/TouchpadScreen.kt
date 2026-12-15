@@ -46,6 +46,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
@@ -73,7 +74,6 @@ fun TouchpadScreen(
     hasExternalDisplay: Boolean,
     onMove: (Int, Int) -> Unit,
     onScroll: (Int, Int) -> Unit,
-    onGestureButtonChanged: (Int, Boolean) -> Unit,
     onGestureTap: (Int) -> Unit,
     onBarButtonChanged: (Int, Boolean) -> Unit,
     onConnect: () -> Unit,
@@ -121,7 +121,6 @@ fun TouchpadScreen(
                         interactive = isConnected,
                         onMove = onMove,
                         onScroll = onScroll,
-                        onButtonChanged = onGestureButtonChanged,
                         onTap = onGestureTap,
                     )
                 },
@@ -424,7 +423,13 @@ private fun TouchpadClickButton(
             .pointerInput(enabled, hapticEnabled) {
                 if (!enabled) return@pointerInput
                 awaitEachGesture {
-                    awaitFirstDown(requireUnconsumed = false)
+                    val down = awaitFirstDown(requireUnconsumed = false)
+                    // Ignore virtual mouse clicks so the pointer cannot trigger the touchpad buttons.
+                    if (down.type == PointerType.Mouse) {
+                        down.consume()
+                        waitForUpOrCancellation()
+                        return@awaitEachGesture
+                    }
                     pressed = true
                     if (hapticEnabled) {
                         view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)

@@ -100,14 +100,6 @@ fun SettingsSheet(
             )
 
             ToggleRow(
-                title = "Tap and Drag",
-                subtitle = "Double-tap and hold on the touchpad to drag windows or text",
-                checked = settings.tapAndDrag,
-                enabled = settings.tapToClick,
-                onCheckedChange = { onUpdateSettings(settings.copy(tapAndDrag = it)) },
-            )
-
-            ToggleRow(
                 title = "Haptic Feedback",
                 subtitle = "Subtle vibration on clicks and taps",
                 checked = settings.hapticFeedback,

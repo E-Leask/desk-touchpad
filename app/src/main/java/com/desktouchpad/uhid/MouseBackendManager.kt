@@ -223,16 +223,6 @@ class MouseBackendManager(private val appContext: Context) {
         enqueueReport(merged, 0, 0, 0, 0)
     }
 
-    fun setGestureButton(buttonMask: Int, pressed: Boolean) {
-        val merged = synchronized(buttonLock) {
-            val updated = if (pressed) gestureButtons or buttonMask else gestureButtons and buttonMask.inv()
-            if (updated == gestureButtons) return
-            gestureButtons = updated
-            barButtons or gestureButtons
-        }
-        enqueueReport(merged, 0, 0, 0, 0)
-    }
-
     fun tapGestureButton(buttonMask: Int) {
         val pressedMask = synchronized(buttonLock) {
             gestureButtons = gestureButtons or buttonMask

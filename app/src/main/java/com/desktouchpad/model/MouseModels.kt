@@ -38,7 +38,6 @@ data class TouchpadSettings(
     val scrollSensitivity: Float = 1.2f,
     val naturalScroll: Boolean = true,
     val tapToClick: Boolean = true,
-    val tapAndDrag: Boolean = true,
     val hapticFeedback: Boolean = true,
     val keepScreenOn: Boolean = true,
     val backendPreference: BackendPreference = BackendPreference.AUTO,
