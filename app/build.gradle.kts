@@ -18,6 +18,25 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    signingConfigs {
+        getByName("debug") {
+            val ciKeystorePath = System.getenv("DEBUG_KEYSTORE_PATH")
+            val ciStorePass = System.getenv("DEBUG_KEYSTORE_PASSWORD")
+            val ciKeyAlias = System.getenv("DEBUG_KEY_ALIAS")
+            if (!ciKeystorePath.isNullOrBlank() &&
+                !ciStorePass.isNullOrBlank() &&
+                !ciKeyAlias.isNullOrBlank() &&
+                file(ciKeystorePath).exists()
+            ) {
+                storeFile = file(ciKeystorePath)
+                storeType = "PKCS12"
+                storePassword = ciStorePass
+                keyAlias = ciKeyAlias
+                keyPassword = ciStorePass
+            }
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = true

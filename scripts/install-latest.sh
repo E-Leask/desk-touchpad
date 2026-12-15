@@ -153,7 +153,19 @@ if [[ -z "$APK_PATH" ]]; then
 fi
 
 echo "Installing $(basename "$APK_PATH") via ADB..."
-"${ADB_CMD[@]}" install -r "$APK_PATH"
+INSTALL_OUT=""
+if ! INSTALL_OUT=$("${ADB_CMD[@]}" install -r "$APK_PATH" 2>&1); then
+    echo "$INSTALL_OUT" >&2
+    if [[ "$INSTALL_OUT" == *"INSTALL_FAILED_UPDATE_INCOMPATIBLE"* ]]; then
+        echo "Signature changed from previous install — uninstalling ${PACKAGE_NAME} and reinstalling..."
+        "${ADB_CMD[@]}" uninstall "$PACKAGE_NAME"
+        "${ADB_CMD[@]}" install "$APK_PATH"
+    else
+        exit 1
+    fi
+else
+    echo "$INSTALL_OUT"
+fi
 
 if [[ "$LAUNCH" == true ]]; then
     echo "Launching ${PACKAGE_NAME}..."
