@@ -76,6 +76,18 @@ Requires **JDK 17** and Android SDK (API 35).
 
 The debug APK is output to `app/build/outputs/apk/debug/app-debug.apk` (and is also built automatically on every push via GitHub Actions).
 
+### Wireless Install from GitHub Actions
+
+If `gh` and `adb` are installed, you can download and install the latest passing CI build directly onto your phone over Wireless Debugging:
+
+```bash
+# If already connected via adb:
+./scripts/install-latest.sh --launch
+
+# Or connect wirelessly and install in one step:
+./scripts/install-latest.sh --connect <PHONE_IP>:<PORT> --launch
+```
+
 ---
 
 ## License
