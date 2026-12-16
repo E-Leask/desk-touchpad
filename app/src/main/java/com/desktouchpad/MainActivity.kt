@@ -1,6 +1,7 @@
 package com.desktouchpad
 
 import android.content.Context
+import android.content.res.Configuration
 import android.graphics.Color
 import android.hardware.display.DisplayManager
 import android.os.Bundle
@@ -15,8 +16,13 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import com.desktouchpad.input.TouchpadView
 import com.desktouchpad.model.ConnectionState
+import com.desktouchpad.model.ImmersiveMode
 import com.desktouchpad.model.SettingsStore
 import com.desktouchpad.model.TouchpadSettings
 import com.desktouchpad.uhid.MouseBackendManager
@@ -58,6 +64,14 @@ class MainActivity : ComponentActivity() {
                 val connectionState by backendManager.state.collectAsState()
                 val settings by settingsFlow.collectAsState()
                 val hasExternalDisplay by hasExternalDisplayFlow.collectAsState()
+                val configuration = LocalConfiguration.current
+                val isLandscape = configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+
+                val isImmersive = shouldUseImmersive(settings.immersiveMode, isLandscape)
+
+                LaunchedEffect(isImmersive) {
+                    applyImmersiveMode(isImmersive)
+                }
 
                 LaunchedEffect(settings.keepScreenOn, connectionState) {
                     val shouldKeepAwake =
@@ -85,6 +99,8 @@ class MainActivity : ComponentActivity() {
                     connectionState = connectionState,
                     settings = settings,
                     hasExternalDisplay = hasExternalDisplay,
+                    isLandscape = isLandscape,
+                    isImmersive = isImmersive,
                     onMove = backendManager::sendMove,
                     onScroll = backendManager::sendScroll,
                     onGestureTap = backendManager::tapGestureButton,
@@ -107,6 +123,14 @@ class MainActivity : ComponentActivity() {
                     },
                 )
             }
+        }
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) {
+            val isLandscape = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+            applyImmersiveMode(shouldUseImmersive(settingsFlow.value.immersiveMode, isLandscape))
         }
     }
 
@@ -138,6 +162,25 @@ class MainActivity : ComponentActivity() {
         displayManager.unregisterDisplayListener(displayListener)
         backendManager.release()
         super.onDestroy()
+    }
+
+    private fun shouldUseImmersive(mode: ImmersiveMode, isLandscape: Boolean): Boolean {
+        return when (mode) {
+            ImmersiveMode.ALWAYS -> true
+            ImmersiveMode.LANDSCAPE -> isLandscape
+            ImmersiveMode.OFF -> false
+        }
+    }
+
+    private fun applyImmersiveMode(enabled: Boolean) {
+        val controller = WindowCompat.getInsetsController(window, window.decorView)
+        controller.systemBarsBehavior =
+            WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        if (enabled) {
+            controller.hide(WindowInsetsCompat.Type.systemBars())
+        } else {
+            controller.show(WindowInsetsCompat.Type.systemBars())
+        }
     }
 
     private fun refreshExternalDisplayState() {

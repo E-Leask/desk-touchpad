@@ -84,8 +84,10 @@ Touch input is captured by `TouchpadView` (raw `MotionEvent` handling) and proce
   - Toggling **Natural Scrolling** off inverts both axes to match classic mouse wheel direction.
 - **Lift protection:** When lifting one finger out of a 2-finger scroll, remaining movement is ignored (`IGNORE_UNTIL_UP`) until all fingers lift so the cursor never jumps unexpectedly.
 
-### 3.4 Dedicated Bottom Click Button Bar
-- Two full-width split buttons (**Left Click** and **Right Click**, `92 dp` height) below the touchpad surface.
+### 3.4 Configurable Click Button Bar (Dockable & Resizable)
+- **Dock Positions (`ClickBarPosition`):** `Bottom` (horizontal L/R split), `Left` (vertical L-top / R-bottom stack), `Right` (vertical L-top / R-bottom stack), or `Hidden` (100% touchpad area).
+- **Orientation-Specific Defaults:** Saved independently for Portrait (`Bottom` by default) and Landscape (`Left` by default, giving full vertical height to the touchpad in landscape).
+- **Adjustable Size & Dead-Zone Gap:** Configurable thickness (`44`–`140 dp` height when docked Bottom, `56`–`160 dp` width when docked Left/Right) and a non-interactive dead-zone gap (`0`–`28 dp`, default `10 dp`) separating the touchpad surface from the click buttons.
 - Press fires immediately on finger down (`awaitFirstDown`); release fires on lift or cancellation (`try/finally` guarantees no stuck buttons).
 - `MouseBackendManager` merges `barButtons or gestureButtons` under a lock so holding **Left Click** (or **Right Click**) while moving or scrolling on the touchpad keeps the button bitmask active in every HID report.
 
@@ -111,6 +113,7 @@ On Android 16, newly created `/dev/uhid` mice spawn on Display 0 (the phone scre
   - `MainActivity.dispatchGenericMotionEvent()` and `MainActivity.dispatchTouchEvent()` swallow all events matching `SOURCE_MOUSE`, `SOURCE_MOUSE_RELATIVE`, or `TOOL_TYPE_MOUSE` before they reach `AndroidComposeView`.
   - `TouchpadView` (`onTouchEvent`, `onGenericMotionEvent`, `onHoverEvent`) and `TouchpadClickButton` (`PointerType.Mouse`) also ignore mouse events as defense-in-depth.
 - **Edge-gesture exclusion:** `TouchpadView` registers its full bounds in `systemGestureExclusionRects` (API 29+) and calls `requestDisallowInterceptTouchEvent(true)` on `ACTION_DOWN` so swiping near screen edges does not trigger Android's Back gesture.
+- **Immersive Full-Screen Mode (`ImmersiveMode`):** Hides Android status and navigation bars (`BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE`) while respecting display cutouts (`WindowInsets.displayCutout`). Configurable as `Landscape` *(default)*, `Always`, or `Off`.
 - **Keep Screen Awake:** Dynamically applies `WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON` whenever `Keep Screen Awake` is enabled and the virtual mouse is `Connected`.
 
 ---
@@ -138,6 +141,12 @@ Edge-to-edge dark Material 3 layout (`DeskTouchpadTheme`) composed of three stac
 
 | Setting | Type | Default | Range / Options |
 | :--- | :--- | :--- | :--- |
+| Immersive Full-Screen | `Enum` | `LANDSCAPE` | `Landscape`, `Always`, `Off` |
+| Landscape Click Bar Position | `Enum` | `LEFT` | `Bottom`, `Left`, `Right`, `Hidden` |
+| Portrait Click Bar Position | `Enum` | `BOTTOM` | `Bottom`, `Left`, `Right`, `Hidden` |
+| Bottom Click Bar Height | `Float` | `84 dp` | `44 dp` – `140 dp` |
+| Side Click Bar Width | `Float` | `96 dp` | `56 dp` – `160 dp` |
+| Click Bar Dead-Zone Gap | `Float` | `10 dp` | `0 dp` – `28 dp` |
 | Pointer Sensitivity | `Float` | `1.8x` | `0.5x` – `4.5x` |
 | Pointer Acceleration | `Boolean` | `true` | On / Off |
 | Two-Finger Scroll Speed | `Float` | `1.2x` | `0.4x` – `3.5x` |

@@ -27,19 +27,28 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.desktouchpad.BuildConfig
 import com.desktouchpad.model.BackendPreference
+import com.desktouchpad.model.ClickBarPosition
 import com.desktouchpad.model.DesktopDirection
+import com.desktouchpad.model.ImmersiveMode
 import com.desktouchpad.model.TouchpadSettings
 import java.util.Locale
+import kotlin.math.roundToInt
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun SettingsSheet(
     settings: TouchpadSettings,
+    isLandscape: Boolean,
     onUpdateSettings: (TouchpadSettings) -> Unit,
     onBackendChanged: (BackendPreference) -> Unit,
     onDismiss: () -> Unit,
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val activeClickBarPos = if (isLandscape) {
+        settings.landscapeClickBarPosition
+    } else {
+        settings.portraitClickBarPosition
+    }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -59,6 +68,108 @@ fun SettingsSheet(
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.SemiBold,
             )
+
+            // Layout & Display
+            Text(
+                text = "Immersive Full-Screen",
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Medium,
+            )
+            FlowRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                ImmersiveMode.entries.forEach { mode ->
+                    FilterChip(
+                        selected = settings.immersiveMode == mode,
+                        onClick = { onUpdateSettings(settings.copy(immersiveMode = mode)) },
+                        label = { Text(mode.displayName) },
+                    )
+                }
+            }
+            Text(
+                text = "Hides Android status and navigation bars to maximize touchpad area (swipe from screen edge to reveal).",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+
+            Text(
+                text = if (isLandscape) "Landscape Click Bar (Active)" else "Landscape Click Bar",
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Medium,
+            )
+            FlowRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                ClickBarPosition.entries.forEach { pos ->
+                    FilterChip(
+                        selected = settings.landscapeClickBarPosition == pos,
+                        onClick = { onUpdateSettings(settings.copy(landscapeClickBarPosition = pos)) },
+                        label = { Text(pos.displayName) },
+                    )
+                }
+            }
+
+            Text(
+                text = if (!isLandscape) "Portrait Click Bar (Active)" else "Portrait Click Bar",
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Medium,
+            )
+            FlowRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                ClickBarPosition.entries.forEach { pos ->
+                    FilterChip(
+                        selected = settings.portraitClickBarPosition == pos,
+                        onClick = { onUpdateSettings(settings.copy(portraitClickBarPosition = pos)) },
+                        label = { Text(pos.displayName) },
+                    )
+                }
+            }
+
+            when (activeClickBarPos) {
+                ClickBarPosition.BOTTOM -> {
+                    SliderRow(
+                        label = "Bottom Click Bar Height",
+                        valueText = "${settings.bottomClickBarHeightDp.roundToInt()} dp",
+                        value = settings.bottomClickBarHeightDp,
+                        valueRange = 44f..140f,
+                        onValueChange = {
+                            onUpdateSettings(settings.copy(bottomClickBarHeightDp = it.roundToInt().toFloat()))
+                        },
+                    )
+                }
+
+                ClickBarPosition.LEFT, ClickBarPosition.RIGHT -> {
+                    SliderRow(
+                        label = "Side Click Bar Width",
+                        valueText = "${settings.sideClickBarWidthDp.roundToInt()} dp",
+                        value = settings.sideClickBarWidthDp,
+                        valueRange = 56f..160f,
+                        onValueChange = {
+                            onUpdateSettings(settings.copy(sideClickBarWidthDp = it.roundToInt().toFloat()))
+                        },
+                    )
+                }
+
+                ClickBarPosition.HIDDEN -> Unit
+            }
+
+            if (activeClickBarPos != ClickBarPosition.HIDDEN) {
+                SliderRow(
+                    label = "Click Bar Dead-Zone Gap",
+                    valueText = "${settings.clickBarGapDp.roundToInt()} dp",
+                    value = settings.clickBarGapDp,
+                    valueRange = 0f..28f,
+                    onValueChange = {
+                        onUpdateSettings(settings.copy(clickBarGapDp = it.roundToInt().toFloat()))
+                    },
+                )
+            }
+
+            HorizontalDivider(color = MaterialTheme.colorScheme.outline)
 
             // Pointer Sensitivity
             SliderRow(

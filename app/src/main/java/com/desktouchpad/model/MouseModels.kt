@@ -28,6 +28,19 @@ enum class DesktopDirection(val displayName: String) {
     BOTTOM("Bottom"),
 }
 
+enum class ClickBarPosition(val displayName: String) {
+    BOTTOM("Bottom"),
+    LEFT("Left"),
+    RIGHT("Right"),
+    HIDDEN("Hidden"),
+}
+
+enum class ImmersiveMode(val displayName: String) {
+    LANDSCAPE("Landscape"),
+    ALWAYS("Always"),
+    OFF("Off"),
+}
+
 sealed interface ConnectionState {
     data object Disconnected : ConnectionState
     data class Connecting(val detail: String = "Creating virtual mouse…") : ConnectionState
@@ -48,6 +61,12 @@ data class TouchpadSettings(
     val tapToClick: Boolean = true,
     val hapticFeedback: Boolean = true,
     val keepScreenOn: Boolean = true,
+    val immersiveMode: ImmersiveMode = ImmersiveMode.LANDSCAPE,
+    val portraitClickBarPosition: ClickBarPosition = ClickBarPosition.BOTTOM,
+    val landscapeClickBarPosition: ClickBarPosition = ClickBarPosition.LEFT,
+    val bottomClickBarHeightDp: Float = 84f,
+    val sideClickBarWidthDp: Float = 96f,
+    val clickBarGapDp: Float = 10f,
     val autoJumpToDesktop: Boolean = true,
     val desktopDirection: DesktopDirection = DesktopDirection.AUTO,
     val backendPreference: BackendPreference = BackendPreference.AUTO,

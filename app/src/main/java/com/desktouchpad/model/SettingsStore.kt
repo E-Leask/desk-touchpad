@@ -8,13 +8,26 @@ class SettingsStore(context: Context) {
         context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
     fun load(): TouchpadSettings {
-        val backendName = prefs.getString(KEY_BACKEND, BackendPreference.AUTO.name)
-        val backend = runCatching { BackendPreference.valueOf(backendName ?: "") }
-            .getOrDefault(BackendPreference.AUTO)
-
-        val directionName = prefs.getString(KEY_DESKTOP_DIRECTION, DesktopDirection.AUTO.name)
-        val direction = runCatching { DesktopDirection.valueOf(directionName ?: "") }
-            .getOrDefault(DesktopDirection.AUTO)
+        val backend = parseEnum(
+            prefs.getString(KEY_BACKEND, null),
+            BackendPreference.AUTO,
+        )
+        val direction = parseEnum(
+            prefs.getString(KEY_DESKTOP_DIRECTION, null),
+            DesktopDirection.AUTO,
+        )
+        val immersive = parseEnum(
+            prefs.getString(KEY_IMMERSIVE_MODE, null),
+            ImmersiveMode.LANDSCAPE,
+        )
+        val portraitPos = parseEnum(
+            prefs.getString(KEY_PORTRAIT_CLICK_BAR_POS, null),
+            ClickBarPosition.BOTTOM,
+        )
+        val landscapePos = parseEnum(
+            prefs.getString(KEY_LANDSCAPE_CLICK_BAR_POS, null),
+            ClickBarPosition.LEFT,
+        )
 
         return TouchpadSettings(
             pointerSensitivity = prefs.getFloat(KEY_POINTER_SENSITIVITY, 1.8f).coerceIn(0.4f, 5.0f),
@@ -24,6 +37,12 @@ class SettingsStore(context: Context) {
             tapToClick = prefs.getBoolean(KEY_TAP_TO_CLICK, true),
             hapticFeedback = prefs.getBoolean(KEY_HAPTIC_FEEDBACK, true),
             keepScreenOn = prefs.getBoolean(KEY_KEEP_SCREEN_ON, true),
+            immersiveMode = immersive,
+            portraitClickBarPosition = portraitPos,
+            landscapeClickBarPosition = landscapePos,
+            bottomClickBarHeightDp = prefs.getFloat(KEY_BOTTOM_CLICK_BAR_HEIGHT, 84f).coerceIn(44f, 140f),
+            sideClickBarWidthDp = prefs.getFloat(KEY_SIDE_CLICK_BAR_WIDTH, 96f).coerceIn(56f, 160f),
+            clickBarGapDp = prefs.getFloat(KEY_CLICK_BAR_GAP, 10f).coerceIn(0f, 28f),
             autoJumpToDesktop = prefs.getBoolean(KEY_AUTO_JUMP_DESKTOP, true),
             desktopDirection = direction,
             backendPreference = backend,
@@ -39,10 +58,21 @@ class SettingsStore(context: Context) {
             .putBoolean(KEY_TAP_TO_CLICK, settings.tapToClick)
             .putBoolean(KEY_HAPTIC_FEEDBACK, settings.hapticFeedback)
             .putBoolean(KEY_KEEP_SCREEN_ON, settings.keepScreenOn)
+            .putString(KEY_IMMERSIVE_MODE, settings.immersiveMode.name)
+            .putString(KEY_PORTRAIT_CLICK_BAR_POS, settings.portraitClickBarPosition.name)
+            .putString(KEY_LANDSCAPE_CLICK_BAR_POS, settings.landscapeClickBarPosition.name)
+            .putFloat(KEY_BOTTOM_CLICK_BAR_HEIGHT, settings.bottomClickBarHeightDp)
+            .putFloat(KEY_SIDE_CLICK_BAR_WIDTH, settings.sideClickBarWidthDp)
+            .putFloat(KEY_CLICK_BAR_GAP, settings.clickBarGapDp)
             .putBoolean(KEY_AUTO_JUMP_DESKTOP, settings.autoJumpToDesktop)
             .putString(KEY_DESKTOP_DIRECTION, settings.desktopDirection.name)
             .putString(KEY_BACKEND, settings.backendPreference.name)
             .apply()
+    }
+
+    private inline fun <reified T : Enum<T>> parseEnum(raw: String?, default: T): T {
+        if (raw.isNullOrBlank()) return default
+        return runCatching { enumValueOf<T>(raw) }.getOrDefault(default)
     }
 
     private companion object {
@@ -54,6 +84,12 @@ class SettingsStore(context: Context) {
         const val KEY_TAP_TO_CLICK = "tap_to_click"
         const val KEY_HAPTIC_FEEDBACK = "haptic_feedback"
         const val KEY_KEEP_SCREEN_ON = "keep_screen_on"
+        const val KEY_IMMERSIVE_MODE = "immersive_mode"
+        const val KEY_PORTRAIT_CLICK_BAR_POS = "portrait_click_bar_position"
+        const val KEY_LANDSCAPE_CLICK_BAR_POS = "landscape_click_bar_position"
+        const val KEY_BOTTOM_CLICK_BAR_HEIGHT = "bottom_click_bar_height_dp"
+        const val KEY_SIDE_CLICK_BAR_WIDTH = "side_click_bar_width_dp"
+        const val KEY_CLICK_BAR_GAP = "click_bar_gap_dp"
         const val KEY_AUTO_JUMP_DESKTOP = "auto_jump_to_desktop"
         const val KEY_DESKTOP_DIRECTION = "desktop_direction"
         const val KEY_BACKEND = "backend_preference"
