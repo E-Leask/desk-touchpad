@@ -11,11 +11,13 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -28,6 +30,7 @@ import androidx.compose.ui.unit.dp
 import com.desktouchpad.BuildConfig
 import com.desktouchpad.model.BackendPreference
 import com.desktouchpad.model.ClickBarPosition
+import com.desktouchpad.model.ConnectionState
 import com.desktouchpad.model.DesktopDirection
 import com.desktouchpad.model.ImmersiveMode
 import com.desktouchpad.model.TouchpadSettings
@@ -38,9 +41,12 @@ import kotlin.math.roundToInt
 @Composable
 fun SettingsSheet(
     settings: TouchpadSettings,
+    connectionState: ConnectionState,
     isLandscape: Boolean,
     onUpdateSettings: (TouchpadSettings) -> Unit,
     onBackendChanged: (BackendPreference) -> Unit,
+    onConnect: () -> Unit,
+    onDisconnect: () -> Unit,
     onDismiss: () -> Unit,
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -68,6 +74,51 @@ fun SettingsSheet(
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.SemiBold,
             )
+
+            // Virtual Mouse Connection Control
+            val isConnected = connectionState is ConnectionState.Connected
+            val statusSummary = when (connectionState) {
+                is ConnectionState.Connected -> "Active via ${connectionState.backend.displayName}"
+                is ConnectionState.Connecting -> connectionState.detail
+                is ConnectionState.ShizukuPermissionRequired -> "Shizuku permission required"
+                is ConnectionState.Error -> connectionState.title
+                is ConnectionState.Disconnected -> "Disconnected"
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
+                    Text(
+                        text = "Virtual Mouse",
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.Medium,
+                    )
+                    Text(
+                        text = "$statusSummary · Long-press corner dot to toggle",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                if (isConnected) {
+                    OutlinedButton(onClick = {
+                        onDisconnect()
+                        onDismiss()
+                    }) {
+                        Text("Disconnect")
+                    }
+                } else {
+                    Button(onClick = {
+                        onConnect()
+                        onDismiss()
+                    }) {
+                        Text("Connect")
+                    }
+                }
+            }
+
+            HorizontalDivider(color = MaterialTheme.colorScheme.outline)
 
             // Layout & Display
             Text(

@@ -1,9 +1,16 @@
 package com.desktouchpad.ui
 
 import android.view.HapticFeedbackConstants
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
@@ -26,9 +33,9 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ChevronLeft
+import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.DesktopWindows
-import androidx.compose.material.icons.filled.PowerSettingsNew
-import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -91,6 +98,8 @@ fun TouchpadScreen(
     onBackendChanged: (BackendPreference) -> Unit,
 ) {
     var showSettings by remember { mutableStateOf(false) }
+    // Default collapsed in landscape so the top edge stays pure touchpad; resets cleanly on rotation.
+    var headerExpanded by remember(isLandscape) { mutableStateOf(!isLandscape) }
     val isConnected = connectionState is ConnectionState.Connected
 
     val clickBarPosition = if (isLandscape) {
@@ -100,136 +109,143 @@ fun TouchpadScreen(
     }
     val gapDp = settings.clickBarGapDp.dp
     val insets = if (isImmersive) WindowInsets.displayCutout else WindowInsets.safeDrawing
-    val outerVerticalPadding = if (isLandscape) 4.dp else 8.dp
+    val outerVerticalPadding = if (isLandscape) 6.dp else 8.dp
     val outerHorizontalPadding = if (isLandscape) 8.dp else 10.dp
 
-    Column(
+    // Anchor the floating pill on the opposite side of a right-docked click bar so it never crowds it.
+    val anchorStart = clickBarPosition == ClickBarPosition.RIGHT
+
+    Box(
         modifier = Modifier
             .fillMaxSize()
             .background(SurfaceDeep)
             .windowInsetsPadding(insets)
             .padding(horizontal = outerHorizontalPadding, vertical = outerVerticalPadding),
-        verticalArrangement = Arrangement.spacedBy(if (isLandscape) 4.dp else 8.dp),
     ) {
-        // Compact Top Status Bar
-        StatusHeader(
-            connectionState = connectionState,
-            hasExternalDisplay = hasExternalDisplay,
-            compact = isLandscape,
-            onJumpToDesktop = onJumpToDesktop,
-            onTogglePower = {
-                if (isConnected) onDisconnect() else onConnect()
-            },
-            onOpenSettings = { showSettings = true },
-        )
+        when (clickBarPosition) {
+            ClickBarPosition.HIDDEN -> {
+                TouchpadSurfaceBox(
+                    connectionState = connectionState,
+                    settings = settings,
+                    isConnected = isConnected,
+                    hasExternalDisplay = hasExternalDisplay,
+                    headerExpanded = headerExpanded || !isConnected,
+                    anchorStart = anchorStart,
+                    onToggleHeaderExpanded = { headerExpanded = !headerExpanded },
+                    onJumpToDesktop = onJumpToDesktop,
+                    onTogglePower = { if (isConnected) onDisconnect() else onConnect() },
+                    onMove = onMove,
+                    onScroll = onScroll,
+                    onGestureTap = onGestureTap,
+                    onConnect = onConnect,
+                    onRequestShizukuPermission = onRequestShizukuPermission,
+                    onOpenSettings = { showSettings = true },
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
 
-        // Main Workspace: Touchpad Surface + Dockable Click Bar
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .weight(1f),
-        ) {
-            when (clickBarPosition) {
-                ClickBarPosition.HIDDEN -> {
+            ClickBarPosition.BOTTOM -> {
+                Column(modifier = Modifier.fillMaxSize()) {
                     TouchpadSurfaceBox(
                         connectionState = connectionState,
                         settings = settings,
                         isConnected = isConnected,
+                        hasExternalDisplay = hasExternalDisplay,
+                        headerExpanded = headerExpanded || !isConnected,
+                        anchorStart = anchorStart,
+                        onToggleHeaderExpanded = { headerExpanded = !headerExpanded },
+                        onJumpToDesktop = onJumpToDesktop,
+                        onTogglePower = { if (isConnected) onDisconnect() else onConnect() },
                         onMove = onMove,
                         onScroll = onScroll,
                         onGestureTap = onGestureTap,
                         onConnect = onConnect,
                         onRequestShizukuPermission = onRequestShizukuPermission,
                         onOpenSettings = { showSettings = true },
-                        modifier = Modifier.fillMaxSize(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f),
+                    )
+                    if (gapDp > 0.dp) {
+                        Spacer(modifier = Modifier.height(gapDp))
+                    }
+                    HorizontalMouseButtonBar(
+                        height = settings.bottomClickBarHeightDp.dp,
+                        enabled = isConnected,
+                        hapticEnabled = settings.hapticFeedback,
+                        onLeftChanged = { pressed -> onBarButtonChanged(MouseButton.LEFT, pressed) },
+                        onRightChanged = { pressed -> onBarButtonChanged(MouseButton.RIGHT, pressed) },
                     )
                 }
+            }
 
-                ClickBarPosition.BOTTOM -> {
-                    Column(modifier = Modifier.fillMaxSize()) {
-                        TouchpadSurfaceBox(
-                            connectionState = connectionState,
-                            settings = settings,
-                            isConnected = isConnected,
-                            onMove = onMove,
-                            onScroll = onScroll,
-                            onGestureTap = onGestureTap,
-                            onConnect = onConnect,
-                            onRequestShizukuPermission = onRequestShizukuPermission,
-                            onOpenSettings = { showSettings = true },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .weight(1f),
-                        )
-                        if (gapDp > 0.dp) {
-                            Spacer(modifier = Modifier.height(gapDp))
-                        }
-                        HorizontalMouseButtonBar(
-                            height = settings.bottomClickBarHeightDp.dp,
-                            enabled = isConnected,
-                            hapticEnabled = settings.hapticFeedback,
-                            onLeftChanged = { pressed -> onBarButtonChanged(MouseButton.LEFT, pressed) },
-                            onRightChanged = { pressed -> onBarButtonChanged(MouseButton.RIGHT, pressed) },
-                        )
+            ClickBarPosition.LEFT -> {
+                Row(modifier = Modifier.fillMaxSize()) {
+                    VerticalMouseButtonBar(
+                        width = settings.sideClickBarWidthDp.dp,
+                        enabled = isConnected,
+                        hapticEnabled = settings.hapticFeedback,
+                        onLeftChanged = { pressed -> onBarButtonChanged(MouseButton.LEFT, pressed) },
+                        onRightChanged = { pressed -> onBarButtonChanged(MouseButton.RIGHT, pressed) },
+                    )
+                    if (gapDp > 0.dp) {
+                        Spacer(modifier = Modifier.width(gapDp))
                     }
+                    TouchpadSurfaceBox(
+                        connectionState = connectionState,
+                        settings = settings,
+                        isConnected = isConnected,
+                        hasExternalDisplay = hasExternalDisplay,
+                        headerExpanded = headerExpanded || !isConnected,
+                        anchorStart = anchorStart,
+                        onToggleHeaderExpanded = { headerExpanded = !headerExpanded },
+                        onJumpToDesktop = onJumpToDesktop,
+                        onTogglePower = { if (isConnected) onDisconnect() else onConnect() },
+                        onMove = onMove,
+                        onScroll = onScroll,
+                        onGestureTap = onGestureTap,
+                        onConnect = onConnect,
+                        onRequestShizukuPermission = onRequestShizukuPermission,
+                        onOpenSettings = { showSettings = true },
+                        modifier = Modifier
+                            .fillMaxHeight()
+                            .weight(1f),
+                    )
                 }
+            }
 
-                ClickBarPosition.LEFT -> {
-                    Row(modifier = Modifier.fillMaxSize()) {
-                        VerticalMouseButtonBar(
-                            width = settings.sideClickBarWidthDp.dp,
-                            enabled = isConnected,
-                            hapticEnabled = settings.hapticFeedback,
-                            onLeftChanged = { pressed -> onBarButtonChanged(MouseButton.LEFT, pressed) },
-                            onRightChanged = { pressed -> onBarButtonChanged(MouseButton.RIGHT, pressed) },
-                        )
-                        if (gapDp > 0.dp) {
-                            Spacer(modifier = Modifier.width(gapDp))
-                        }
-                        TouchpadSurfaceBox(
-                            connectionState = connectionState,
-                            settings = settings,
-                            isConnected = isConnected,
-                            onMove = onMove,
-                            onScroll = onScroll,
-                            onGestureTap = onGestureTap,
-                            onConnect = onConnect,
-                            onRequestShizukuPermission = onRequestShizukuPermission,
-                            onOpenSettings = { showSettings = true },
-                            modifier = Modifier
-                                .fillMaxHeight()
-                                .weight(1f),
-                        )
+            ClickBarPosition.RIGHT -> {
+                Row(modifier = Modifier.fillMaxSize()) {
+                    TouchpadSurfaceBox(
+                        connectionState = connectionState,
+                        settings = settings,
+                        isConnected = isConnected,
+                        hasExternalDisplay = hasExternalDisplay,
+                        headerExpanded = headerExpanded || !isConnected,
+                        anchorStart = anchorStart,
+                        onToggleHeaderExpanded = { headerExpanded = !headerExpanded },
+                        onJumpToDesktop = onJumpToDesktop,
+                        onTogglePower = { if (isConnected) onDisconnect() else onConnect() },
+                        onMove = onMove,
+                        onScroll = onScroll,
+                        onGestureTap = onGestureTap,
+                        onConnect = onConnect,
+                        onRequestShizukuPermission = onRequestShizukuPermission,
+                        onOpenSettings = { showSettings = true },
+                        modifier = Modifier
+                            .fillMaxHeight()
+                            .weight(1f),
+                    )
+                    if (gapDp > 0.dp) {
+                        Spacer(modifier = Modifier.width(gapDp))
                     }
-                }
-
-                ClickBarPosition.RIGHT -> {
-                    Row(modifier = Modifier.fillMaxSize()) {
-                        TouchpadSurfaceBox(
-                            connectionState = connectionState,
-                            settings = settings,
-                            isConnected = isConnected,
-                            onMove = onMove,
-                            onScroll = onScroll,
-                            onGestureTap = onGestureTap,
-                            onConnect = onConnect,
-                            onRequestShizukuPermission = onRequestShizukuPermission,
-                            onOpenSettings = { showSettings = true },
-                            modifier = Modifier
-                                .fillMaxHeight()
-                                .weight(1f),
-                        )
-                        if (gapDp > 0.dp) {
-                            Spacer(modifier = Modifier.width(gapDp))
-                        }
-                        VerticalMouseButtonBar(
-                            width = settings.sideClickBarWidthDp.dp,
-                            enabled = isConnected,
-                            hapticEnabled = settings.hapticFeedback,
-                            onLeftChanged = { pressed -> onBarButtonChanged(MouseButton.LEFT, pressed) },
-                            onRightChanged = { pressed -> onBarButtonChanged(MouseButton.RIGHT, pressed) },
-                        )
-                    }
+                    VerticalMouseButtonBar(
+                        width = settings.sideClickBarWidthDp.dp,
+                        enabled = isConnected,
+                        hapticEnabled = settings.hapticFeedback,
+                        onLeftChanged = { pressed -> onBarButtonChanged(MouseButton.LEFT, pressed) },
+                        onRightChanged = { pressed -> onBarButtonChanged(MouseButton.RIGHT, pressed) },
+                    )
                 }
             }
         }
@@ -238,9 +254,12 @@ fun TouchpadScreen(
     if (showSettings) {
         SettingsSheet(
             settings = settings,
+            connectionState = connectionState,
             isLandscape = isLandscape,
             onUpdateSettings = onUpdateSettings,
             onBackendChanged = onBackendChanged,
+            onConnect = onConnect,
+            onDisconnect = onDisconnect,
             onDismiss = { showSettings = false },
         )
     }
@@ -251,6 +270,12 @@ private fun TouchpadSurfaceBox(
     connectionState: ConnectionState,
     settings: TouchpadSettings,
     isConnected: Boolean,
+    hasExternalDisplay: Boolean,
+    headerExpanded: Boolean,
+    anchorStart: Boolean,
+    onToggleHeaderExpanded: () -> Unit,
+    onJumpToDesktop: () -> Unit,
+    onTogglePower: () -> Unit,
     onMove: (Int, Int) -> Unit,
     onScroll: (Int, Int) -> Unit,
     onGestureTap: (Int) -> Unit,
@@ -279,11 +304,27 @@ private fun TouchpadSurfaceBox(
             },
         )
 
+        // Collapsible Floating Corner Header Pill
+        FloatingCornerHeader(
+            connectionState = connectionState,
+            hasExternalDisplay = hasExternalDisplay,
+            expanded = headerExpanded,
+            anchorStart = anchorStart,
+            hapticEnabled = settings.hapticFeedback,
+            onToggleExpanded = onToggleHeaderExpanded,
+            onLongPressTogglePower = onTogglePower,
+            onJumpToDesktop = onJumpToDesktop,
+            onOpenSettings = onOpenSettings,
+            modifier = Modifier
+                .align(if (anchorStart) Alignment.TopStart else Alignment.TopEnd)
+                .padding(10.dp),
+        )
+
         if (isConnected) {
             Text(
                 text = "1-finger move/tap · 2-finger scroll/right-click · 3-finger middle-click",
                 style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.40f),
+                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f),
                 textAlign = TextAlign.Center,
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
@@ -301,138 +342,172 @@ private fun TouchpadSurfaceBox(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun StatusHeader(
+private fun FloatingCornerHeader(
     connectionState: ConnectionState,
     hasExternalDisplay: Boolean,
-    compact: Boolean,
+    expanded: Boolean,
+    anchorStart: Boolean,
+    hapticEnabled: Boolean,
+    onToggleExpanded: () -> Unit,
+    onLongPressTogglePower: () -> Unit,
     onJumpToDesktop: () -> Unit,
-    onTogglePower: () -> Unit,
     onOpenSettings: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val isConnected = connectionState is ConnectionState.Connected
-    val (dotColor, statusText) = when (connectionState) {
-        is ConnectionState.Connected -> AccentGreen to "Active (${connectionState.backend.displayName})"
-        is ConnectionState.Connecting -> AccentAmber to connectionState.detail
-        is ConnectionState.ShizukuPermissionRequired -> AccentAmber to "Shizuku Permission"
-        is ConnectionState.Error -> AccentRed to connectionState.title
-        is ConnectionState.Disconnected -> Color(0xFF64748B) to "Disconnected"
+    val view = LocalView.current
+
+    val dotColor = when (connectionState) {
+        is ConnectionState.Connected -> AccentGreen
+        is ConnectionState.Connecting -> AccentAmber
+        is ConnectionState.ShizukuPermissionRequired -> AccentAmber
+        is ConnectionState.Error -> AccentRed
+        is ConnectionState.Disconnected -> Color(0xFF64748B)
     }
 
-    val iconButtonSize = if (compact) 36.dp else 44.dp
-    val iconSize = if (compact) 20.dp else 22.dp
+    val chevronIcon = when {
+        anchorStart && expanded -> Icons.Default.ChevronLeft
+        anchorStart && !expanded -> Icons.Default.ChevronRight
+        !anchorStart && expanded -> Icons.Default.ChevronRight
+        else -> Icons.Default.ChevronLeft
+    }
 
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween,
-    ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            modifier = Modifier.weight(1f),
+    val expandedControls: @Composable () -> Unit = {
+        AnimatedVisibility(
+            visible = expanded,
+            enter = fadeIn() + expandHorizontally(
+                expandFrom = if (anchorStart) Alignment.Start else Alignment.End,
+            ),
+            exit = fadeOut() + shrinkHorizontally(
+                shrinkTowards = if (anchorStart) Alignment.Start else Alignment.End,
+            ),
         ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                modifier = Modifier.padding(
+                    start = if (anchorStart) 2.dp else 6.dp,
+                    end = if (anchorStart) 6.dp else 2.dp,
+                ),
+            ) {
+                if (isConnected) {
+                    Surface(
+                        onClick = onJumpToDesktop,
+                        shape = RoundedCornerShape(999.dp),
+                        color = if (hasExternalDisplay) {
+                            MaterialTheme.colorScheme.primary.copy(alpha = 0.22f)
+                        } else {
+                            SurfacePad
+                        },
+                        border = BorderStroke(
+                            1.dp,
+                            if (hasExternalDisplay) {
+                                MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)
+                            } else {
+                                BorderSubtle
+                            },
+                        ),
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.DesktopWindows,
+                                contentDescription = "Send cursor to Desktop monitor",
+                                tint = if (hasExternalDisplay) {
+                                    MaterialTheme.colorScheme.primary
+                                } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                },
+                                modifier = Modifier.size(14.dp),
+                            )
+                            Text(
+                                text = "To Desktop",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = if (hasExternalDisplay) {
+                                    MaterialTheme.colorScheme.primary
+                                } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                },
+                            )
+                        }
+                    }
+                }
+
+                IconButton(
+                    onClick = onOpenSettings,
+                    modifier = Modifier.size(32.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Settings,
+                        contentDescription = "Touchpad settings",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
+            }
+        }
+    }
+
+    val statusHandle: @Composable () -> Unit = {
+        Row(
+            modifier = Modifier
+                .clip(RoundedCornerShape(999.dp))
+                .combinedClickable(
+                    onClick = onToggleExpanded,
+                    onLongClick = {
+                        if (hapticEnabled) {
+                            view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+                        }
+                        onLongPressTogglePower()
+                    },
+                )
+                .padding(horizontal = 9.dp, vertical = 7.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            if (!anchorStart) {
+                Icon(
+                    imageVector = chevronIcon,
+                    contentDescription = if (expanded) "Collapse header" else "Expand header",
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(16.dp),
+                )
+            }
             Box(
                 modifier = Modifier
-                    .size(if (compact) 8.dp else 10.dp)
+                    .size(9.dp)
                     .clip(CircleShape)
                     .background(dotColor),
             )
-            Text(
-                text = statusText,
-                style = if (compact) MaterialTheme.typography.labelMedium else MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.onBackground,
-                maxLines = 1,
-            )
-        }
-
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(2.dp),
-        ) {
-            if (isConnected) {
-                Surface(
-                    onClick = onJumpToDesktop,
-                    shape = RoundedCornerShape(999.dp),
-                    color = if (hasExternalDisplay) {
-                        MaterialTheme.colorScheme.primary.copy(alpha = 0.20f)
-                    } else {
-                        SurfaceButton
-                    },
-                    border = BorderStroke(
-                        1.dp,
-                        if (hasExternalDisplay) {
-                            MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)
-                        } else {
-                            BorderSubtle
-                        },
-                    ),
-                ) {
-                    Row(
-                        modifier = Modifier.padding(
-                            horizontal = if (compact) 9.dp else 10.dp,
-                            vertical = if (compact) 4.dp else 6.dp,
-                        ),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(5.dp),
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.DesktopWindows,
-                            contentDescription = "Send cursor to Desktop monitor",
-                            tint = if (hasExternalDisplay) {
-                                MaterialTheme.colorScheme.primary
-                            } else {
-                                MaterialTheme.colorScheme.onSurfaceVariant
-                            },
-                            modifier = Modifier.size(14.dp),
-                        )
-                        Text(
-                            text = "To Desktop",
-                            style = if (compact) MaterialTheme.typography.labelSmall else MaterialTheme.typography.labelMedium,
-                            color = if (hasExternalDisplay) {
-                                MaterialTheme.colorScheme.primary
-                            } else {
-                                MaterialTheme.colorScheme.onSurfaceVariant
-                            },
-                        )
-                    }
-                }
-            }
-            IconButton(
-                onClick = onTogglePower,
-                modifier = Modifier.size(iconButtonSize),
-            ) {
+            if (anchorStart) {
                 Icon(
-                    imageVector = if (isConnected) {
-                        Icons.Default.PowerSettingsNew
-                    } else {
-                        Icons.Default.Refresh
-                    },
-                    contentDescription = if (isConnected) {
-                        "Disconnect virtual mouse"
-                    } else {
-                        "Connect virtual mouse"
-                    },
-                    tint = if (isConnected) {
-                        AccentGreen
-                    } else {
-                        MaterialTheme.colorScheme.onSurfaceVariant
-                    },
-                    modifier = Modifier.size(iconSize),
-                )
-            }
-            IconButton(
-                onClick = onOpenSettings,
-                modifier = Modifier.size(iconButtonSize),
-            ) {
-                Icon(
-                    imageVector = Icons.Default.Settings,
-                    contentDescription = "Touchpad settings",
+                    imageVector = chevronIcon,
+                    contentDescription = if (expanded) "Collapse header" else "Expand header",
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(iconSize),
+                    modifier = Modifier.size(16.dp),
                 )
+            }
+        }
+    }
+
+    Surface(
+        modifier = modifier,
+        shape = RoundedCornerShape(999.dp),
+        color = SurfaceButton.copy(alpha = if (expanded) 0.90f else 0.72f),
+        border = BorderStroke(1.dp, BorderSubtle.copy(alpha = 0.9f)),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            if (anchorStart) {
+                statusHandle()
+                expandedControls()
+            } else {
+                expandedControls()
+                statusHandle()
             }
         }
     }

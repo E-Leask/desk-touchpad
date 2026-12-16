@@ -121,21 +121,16 @@ On Android 16, newly created `/dev/uhid` mice spawn on Display 0 (the phone scre
 ## 5. User Interface & Settings
 
 ### 5.1 Main Screen Layout
-Edge-to-edge dark Material 3 layout (`DeskTouchpadTheme`) composed of three stacked regions:
-1. **Top Status Header:**
-   - Live status indicator dot + label (`Active (Shizuku/Root)`, `Connecting…`, `Shizuku Permission`, error title, or `Disconnected`).
-   - **"To Desktop"** tappable pill button (shown while connected; accented when an external display is detected).
-   - **Power / Reconnect** icon button (toggles disconnect / connect).
-   - **Settings** icon button (opens the settings modal bottom sheet).
-2. **Main Touchpad Surface** (`weight(1f)`):
+Edge-to-edge dark Material 3 layout (`DeskTouchpadTheme`) maximizing usable touchpad area:
+1. **Main Touchpad Surface** (extends full height to the top edge of the screen):
    - Subtle tactile dot grid with touch-contact indicator rings for active fingers.
+   - **Collapsible Floating Corner Header Pill** anchored in the top-right corner of the touchpad (or top-left when the click bar is docked on the Right):
+     - **Collapsed** *(default in landscape)*: Compact status dot + expand chevron (~`32 dp` tall), keeping the entire top edge pure touchpad.
+     - **Expanded**: Adds 1-tap **"To Desktop"** pill (highlighted when an external monitor is attached) and **Settings** icon button.
+     - **Disconnect / Reconnect protection:** No bare single-tap Disconnect button on the main screen—disconnect/reconnect is triggered by **long-pressing the status dot** (with haptic confirmation) or from the **Virtual Mouse** control inside Settings.
    - Subtle bottom gesture hint when connected.
-   - Contextual **Connection Overlay Card** when not connected:
-     - `Connecting`: Spinner + status text.
-     - `ShizukuPermissionRequired`: Explanation + **Allow Shizuku Access** button.
-     - `Error`: Error title/message + **Retry** and **Backend Settings** buttons.
-     - `Disconnected`: **Connect Mouse** button.
-3. **Bottom Button Bar:** Split **Left Click** and **Right Click** buttons with active press highlight and optional haptic feedback.
+   - Contextual **Connection Overlay Card** when not connected (`Connecting`, `ShizukuPermissionRequired`, `Error`, `Disconnected`).
+2. **Dockable Click Button Bar:** Horizontal (`Bottom`) or vertical (`Left` / `Right`) **Left Click** and **Right Click** buttons separated by the configurable dead-zone gap, or `Hidden` for 100% touchpad area.
 
 ### 5.2 Persisted Settings (`SharedPreferences`: `desk_touchpad_prefs`)
 
