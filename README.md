@@ -43,6 +43,8 @@ If your device is rooted (`su`), DeskTouchpad automatically falls back to root i
 
 ## Architecture
 
+See [SPEC.md](SPEC.md) for the full functional and technical specification (gestures, HID report layout, settings, Desktop Mode cursor handling, and CI/deployment details).
+
 ```
 TouchpadView (raw MotionEvents) ─┐
                                   ├─► TouchpadGestureEngine (pure Kotlin state machine)
