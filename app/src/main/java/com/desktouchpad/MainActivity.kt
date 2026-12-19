@@ -20,7 +20,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
-import com.desktouchpad.input.TouchpadView
+import com.desktouchpad.input.MouseEventFilter
 import com.desktouchpad.model.ConnectionState
 import com.desktouchpad.model.ImmersiveMode
 import com.desktouchpad.model.SettingsStore
@@ -137,14 +137,14 @@ class MainActivity : ComponentActivity() {
     override fun dispatchGenericMotionEvent(ev: MotionEvent): Boolean {
         // Swallow mouse hover/scroll events before they reach AndroidComposeView so Compose
         // does not see a TOUCHSCREEN -> MOUSE device switch and cancel the active finger swipe.
-        if (TouchpadView.isMouseEvent(ev)) return true
+        if (MouseEventFilter.isMouseEvent(ev)) return true
         return super.dispatchGenericMotionEvent(ev)
     }
 
     override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
         // Prevent virtual mouse clicks/drags from interacting with DeskTouchpad's own UI
         // or interrupting active touchscreen tracking in AndroidComposeView.
-        if (TouchpadView.isMouseEvent(ev)) return true
+        if (MouseEventFilter.isMouseEvent(ev)) return true
         return super.dispatchTouchEvent(ev)
     }
 

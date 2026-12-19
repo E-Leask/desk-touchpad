@@ -140,4 +140,34 @@ class TouchpadGestureEngineTest {
         assertTrue(scrolls.sumOf { it.v } > 0)
         assertEquals(0, scrolls.sumOf { it.h })
     }
+
+    @Test
+    fun pointerDownFromIdleRecoversAndEmitsDragMoves() {
+        engine.onTouch(TouchAction.POINTER_DOWN, listOf(TouchPoint(1, 200f, 200f)), 0L)
+        engine.onTouch(TouchAction.MOVE, listOf(TouchPoint(1, 225f, 210f)), 16L)
+        engine.onTouch(TouchAction.MOVE, listOf(TouchPoint(1, 240f, 220f)), 32L)
+        engine.onTouch(TouchAction.UP, emptyList(), 50L)
+
+        val moves = events.filterIsInstance<Event.Move>()
+        assertTrue(moves.isNotEmpty())
+        assertTrue(moves.sumOf { it.dx } > 0)
+        assertTrue(moves.sumOf { it.dy } > 0)
+    }
+
+    @Test
+    fun repeatedClutchSwipesEmitContinuousMoves() {
+        // First drag segment
+        engine.onTouch(TouchAction.DOWN, listOf(TouchPoint(1, 100f, 100f)), 0L)
+        engine.onTouch(TouchAction.MOVE, listOf(TouchPoint(1, 130f, 100f)), 16L)
+        engine.onTouch(TouchAction.UP, emptyList(), 32L)
+
+        // Second drag segment (e.g. re-clutching while holding Left Click)
+        engine.onTouch(TouchAction.DOWN, listOf(TouchPoint(2, 100f, 100f)), 100L)
+        engine.onTouch(TouchAction.MOVE, listOf(TouchPoint(2, 130f, 100f)), 116L)
+        engine.onTouch(TouchAction.UP, emptyList(), 132L)
+
+        val moves = events.filterIsInstance<Event.Move>()
+        assertEquals(2, moves.size)
+        assertTrue(moves.all { it.dx > 0 })
+    }
 }

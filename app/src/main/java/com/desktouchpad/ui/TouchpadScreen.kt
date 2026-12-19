@@ -7,13 +7,11 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -32,6 +30,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.systemGestureExclusion
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ChevronLeft
 import androidx.compose.material.icons.filled.ChevronRight
@@ -48,23 +47,33 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.PointerId
 import androidx.compose.ui.input.pointer.PointerType
+import androidx.compose.ui.input.pointer.changedToDownIgnoreConsumed
+import androidx.compose.ui.input.pointer.changedToUpIgnoreConsumed
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.viewinterop.AndroidView
-import com.desktouchpad.input.TouchpadView
+import com.desktouchpad.input.TouchAction
+import com.desktouchpad.input.TouchPoint
+import com.desktouchpad.input.TouchpadGestureEngine
+import com.desktouchpad.input.TouchpadListener
 import com.desktouchpad.model.BackendPreference
 import com.desktouchpad.model.ClickBarPosition
 import com.desktouchpad.model.ConnectionState
@@ -78,6 +87,10 @@ import com.desktouchpad.ui.theme.SurfaceButton
 import com.desktouchpad.ui.theme.SurfaceButtonPressed
 import com.desktouchpad.ui.theme.SurfaceDeep
 import com.desktouchpad.ui.theme.SurfacePad
+
+private val GridDotColor = Color(0x1AFFFFFF)
+private val TouchOuterColor = Color(0x3360A5FA)
+private val TouchInnerColor = Color(0xCC93C5FD)
 
 @Composable
 fun TouchpadScreen(
@@ -284,25 +297,153 @@ private fun TouchpadSurfaceBox(
     onOpenSettings: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val density = LocalDensity.current.density
+    val view = LocalView.current
+    val latestSettings by rememberUpdatedState(settings)
+    val latestOnMove by rememberUpdatedState(onMove)
+    val latestOnScroll by rememberUpdatedState(onScroll)
+    val latestOnTap by rememberUpdatedState(onGestureTap)
+
+    val engine = remember(density) {
+        TouchpadGestureEngine(
+            density = density,
+            listener = object : TouchpadListener {
+                override fun onMove(dx: Int, dy: Int) = latestOnMove(dx, dy)
+                override fun onScroll(vScroll: Int, hScroll: Int) = latestOnScroll(vScroll, hScroll)
+                override fun onTap(buttonMask: Int) {
+                    if (latestSettings.hapticFeedback) {
+                        view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                    }
+                    latestOnTap(buttonMask)
+                }
+            },
+        )
+    }
+    engine.settings = settings
+
+    var activeTouches by remember { mutableStateOf<List<TouchPoint>>(emptyList()) }
+
+    DisposableEffect(isConnected) {
+        if (!isConnected) {
+            engine.reset()
+            activeTouches = emptyList()
+        }
+        onDispose {
+            engine.reset()
+            activeTouches = emptyList()
+        }
+    }
+
     Box(
         modifier = modifier
             .clip(RoundedCornerShape(18.dp))
             .background(SurfacePad)
-            .border(1.dp, BorderSubtle, RoundedCornerShape(18.dp)),
+            .border(1.dp, BorderSubtle, RoundedCornerShape(18.dp))
+            .systemGestureExclusion(),
     ) {
-        AndroidView(
-            modifier = Modifier.fillMaxSize(),
-            factory = { context -> TouchpadView(context) },
-            update = { view ->
-                view.configure(
-                    settings = settings,
-                    interactive = isConnected,
-                    onMove = onMove,
-                    onScroll = onScroll,
-                    onTap = onGestureTap,
-                )
-            },
-        )
+        // Native Compose touch surface so Compose's HitPathTracker isolates pointers cleanly
+        // between sibling Left/Right click buttons and the touchpad during multi-touch drag.
+        Canvas(
+            modifier = Modifier
+                .fillMaxSize()
+                .pointerInput(isConnected) {
+                    if (!isConnected) return@pointerInput
+                    awaitPointerEventScope {
+                        var prevPressedCount = 0
+                        while (true) {
+                            val event = awaitPointerEvent()
+                            val touchChanges = event.changes.filter { it.type != PointerType.Mouse }
+                            if (touchChanges.isEmpty()) continue
+
+                            val pressedPoints = touchChanges
+                                .filter { it.pressed }
+                                .map { TouchPoint(it.id.value.toInt(), it.position.x, it.position.y) }
+                            val timestampMs = touchChanges.maxOf { it.uptimeMillis }
+
+                            val newlyDownCount = touchChanges.count { it.changedToDownIgnoreConsumed() }
+                            val newlyUpCount = touchChanges.count { it.changedToUpIgnoreConsumed() }
+
+                            when {
+                                prevPressedCount == 0 && pressedPoints.isNotEmpty() -> {
+                                    engine.onTouch(
+                                        TouchAction.DOWN,
+                                        listOf(pressedPoints.first()),
+                                        timestampMs,
+                                    )
+                                    if (pressedPoints.size > 1) {
+                                        engine.onTouch(
+                                            TouchAction.POINTER_DOWN,
+                                            pressedPoints,
+                                            timestampMs,
+                                        )
+                                    }
+                                }
+
+                                prevPressedCount > 0 && pressedPoints.isEmpty() -> {
+                                    val action = if (event.type == PointerEventType.Release) {
+                                        TouchAction.UP
+                                    } else {
+                                        TouchAction.CANCEL
+                                    }
+                                    engine.onTouch(action, emptyList(), timestampMs)
+                                }
+
+                                else -> {
+                                    if (newlyDownCount > 0) {
+                                        engine.onTouch(
+                                            TouchAction.POINTER_DOWN,
+                                            pressedPoints,
+                                            timestampMs,
+                                        )
+                                    } else if (newlyUpCount > 0) {
+                                        engine.onTouch(
+                                            TouchAction.POINTER_UP,
+                                            pressedPoints,
+                                            timestampMs,
+                                        )
+                                    } else if (pressedPoints.isNotEmpty()) {
+                                        engine.onTouch(
+                                            TouchAction.MOVE,
+                                            pressedPoints,
+                                            timestampMs,
+                                        )
+                                    }
+                                }
+                            }
+
+                            touchChanges.forEach { it.consume() }
+                            prevPressedCount = pressedPoints.size
+                            activeTouches = pressedPoints
+                        }
+                    }
+                },
+        ) {
+            // Subtle tactile dot grid across the touchpad surface.
+            val spacing = 28.dp.toPx()
+            val dotRadius = 1.25.dp.toPx()
+            var y = spacing * 0.5f
+            while (y < size.height) {
+                var x = spacing * 0.5f
+                while (x < size.width) {
+                    drawCircle(
+                        color = GridDotColor,
+                        radius = dotRadius,
+                        center = Offset(x, y),
+                    )
+                    x += spacing
+                }
+                y += spacing
+            }
+
+            // Subtle touch contact rings.
+            val outerRadius = 26.dp.toPx()
+            val innerRadius = 6.dp.toPx()
+            for (touch in activeTouches) {
+                val center = Offset(touch.x, touch.y)
+                drawCircle(color = TouchOuterColor, radius = outerRadius, center = center)
+                drawCircle(color = TouchInnerColor, radius = innerRadius, center = center)
+            }
+        }
 
         // Collapsible Floating Corner Header Pill
         FloatingCornerHeader(
@@ -693,6 +834,8 @@ private fun TouchpadClickButton(
 ) {
     var pressed by remember { mutableStateOf(false) }
     val view = LocalView.current
+    val latestOnPressedChanged by rememberUpdatedState(onPressedChanged)
+    val latestHapticEnabled by rememberUpdatedState(hapticEnabled)
 
     Box(
         modifier = modifier
@@ -709,26 +852,43 @@ private fun TouchpadClickButton(
                 color = if (pressed && enabled) MaterialTheme.colorScheme.primary else BorderSubtle,
                 shape = RoundedCornerShape(16.dp),
             )
-            .pointerInput(enabled, hapticEnabled) {
+            .pointerInput(enabled) {
                 if (!enabled) return@pointerInput
-                awaitEachGesture {
-                    val down = awaitFirstDown(requireUnconsumed = false)
-                    // Ignore virtual mouse clicks so the pointer cannot trigger the touchpad buttons.
-                    if (down.type == PointerType.Mouse) {
-                        down.consume()
-                        waitForUpOrCancellation()
-                        return@awaitEachGesture
-                    }
-                    pressed = true
-                    if (hapticEnabled) {
-                        view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
-                    }
-                    onPressedChanged(true)
+                awaitPointerEventScope {
+                    var activePointerId: PointerId? = null
                     try {
-                        waitForUpOrCancellation()
+                        while (true) {
+                            val event = awaitPointerEvent()
+                            val trackedId = activePointerId
+                            if (trackedId == null) {
+                                val down = event.changes.firstOrNull {
+                                    it.changedToDownIgnoreConsumed() && it.type != PointerType.Mouse
+                                } ?: continue
+                                down.consume()
+                                activePointerId = down.id
+                                pressed = true
+                                if (latestHapticEnabled) {
+                                    view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                                }
+                                latestOnPressedChanged(true)
+                            } else {
+                                val trackedChange = event.changes.firstOrNull { it.id == trackedId }
+                                if (trackedChange == null || !trackedChange.pressed) {
+                                    trackedChange?.consume()
+                                    activePointerId = null
+                                    pressed = false
+                                    latestOnPressedChanged(false)
+                                } else {
+                                    // Keep button held even if thumb shifts slightly while dragging.
+                                    trackedChange.consume()
+                                }
+                            }
+                        }
                     } finally {
-                        pressed = false
-                        onPressedChanged(false)
+                        if (activePointerId != null) {
+                            pressed = false
+                            latestOnPressedChanged(false)
+                        }
                     }
                 }
             },

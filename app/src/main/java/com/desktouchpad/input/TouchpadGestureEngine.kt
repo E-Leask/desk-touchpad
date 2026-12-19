@@ -99,6 +99,12 @@ class TouchpadGestureEngine(
     }
 
     private fun handlePointerDown(pointers: List<TouchPoint>, timestampMs: Long) {
+        if (pointers.isEmpty()) return
+        if (state == State.IDLE) {
+            handleDown(listOf(pointers.first()), timestampMs)
+            if (pointers.size == 1) return
+        }
+
         maxPointers = maxOf(maxPointers, pointers.size)
         for (p in pointers) {
             if (!startPoints.containsKey(p.id)) {

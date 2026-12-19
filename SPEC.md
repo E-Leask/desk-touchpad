@@ -57,7 +57,7 @@ Because standard Android apps cannot open `/dev/uhid`, DeskTouchpad supports two
 
 ## 3. Touchpad Input & Gestures
 
-Touch input is captured by `TouchpadView` (raw `MotionEvent` handling) and processed by the pure-Kotlin `TouchpadGestureEngine` state machine.
+Touch input is captured by the native Compose touchpad `Canvas` (`Modifier.pointerInput`, which isolates sibling pointers cleanly from the Left/Right click buttons via Compose's `HitPathTracker`) and processed by the pure-Kotlin `TouchpadGestureEngine` state machine.
 
 ### 3.1 Supported Gestures
 
@@ -88,7 +88,7 @@ Touch input is captured by `TouchpadView` (raw `MotionEvent` handling) and proce
 - **Dock Positions (`ClickBarPosition`):** `Bottom` (horizontal L/R split), `Left` (vertical L-top / R-bottom stack), `Right` (vertical L-top / R-bottom stack), or `Hidden` (100% touchpad area).
 - **Orientation-Specific Defaults:** Saved independently for Portrait (`Bottom` by default) and Landscape (`Left` by default, giving full vertical height to the touchpad in landscape).
 - **Adjustable Size & Dead-Zone Gap:** Configurable thickness (`44`–`140 dp` height when docked Bottom, `56`–`160 dp` width when docked Left/Right) and a non-interactive dead-zone gap (`0`–`28 dp`, default `10 dp`) separating the touchpad surface from the click buttons.
-- Press fires immediately on finger down (`awaitFirstDown`); release fires on lift or cancellation (`try/finally` guarantees no stuck buttons).
+- Press fires immediately on finger down (`changedToDownIgnoreConsumed`) and tracks that specific `PointerId` until it lifts (or disposes via `try/finally`), so Left/Right Click stays reliably held during window drags even if your thumb shifts slightly.
 - `MouseBackendManager` merges `barButtons or gestureButtons` under a lock so holding **Left Click** (or **Right Click**) while moving or scrolling on the touchpad keeps the button bitmask active in every HID report.
 
 ---
@@ -110,9 +110,9 @@ On Android 16, newly created `/dev/uhid` mice spawn on Display 0 (the phone scre
 
 ### 4.3 Self-Interaction Protection & Ergonomics
 - **Mouse event filtering:**
-  - `MainActivity.dispatchGenericMotionEvent()` and `MainActivity.dispatchTouchEvent()` swallow all events matching `SOURCE_MOUSE`, `SOURCE_MOUSE_RELATIVE`, or `TOOL_TYPE_MOUSE` before they reach `AndroidComposeView`.
-  - `TouchpadView` (`onTouchEvent`, `onGenericMotionEvent`, `onHoverEvent`) and `TouchpadClickButton` (`PointerType.Mouse`) also ignore mouse events as defense-in-depth.
-- **Edge-gesture exclusion:** `TouchpadView` registers its full bounds in `systemGestureExclusionRects` (API 29+) and calls `requestDisallowInterceptTouchEvent(true)` on `ACTION_DOWN` so swiping near screen edges does not trigger Android's Back gesture.
+  - `MainActivity.dispatchGenericMotionEvent()` and `MainActivity.dispatchTouchEvent()` swallow all events matching `SOURCE_MOUSE`, `SOURCE_MOUSE_RELATIVE`, or `TOOL_TYPE_MOUSE` (`MouseEventFilter`) before they reach `AndroidComposeView`.
+  - Both the touchpad `pointerInput` surface and `TouchpadClickButton` also filter out `PointerType.Mouse` as defense-in-depth.
+- **Edge-gesture exclusion:** The touchpad surface applies `Modifier.systemGestureExclusion()` (API 29+) so swiping near screen edges does not trigger Android's Back gesture.
 - **Immersive Full-Screen Mode (`ImmersiveMode`):** Hides Android status and navigation bars (`BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE`) while respecting display cutouts (`WindowInsets.displayCutout`). Configurable as `Landscape` *(default)*, `Always`, or `Off`.
 - **Keep Screen Awake:** Dynamically applies `WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON` whenever `Keep Screen Awake` is enabled and the virtual mouse is `Connected`.
 
