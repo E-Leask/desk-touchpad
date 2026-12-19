@@ -99,6 +99,8 @@ fun TouchpadScreen(
     hasExternalDisplay: Boolean,
     isLandscape: Boolean,
     isImmersive: Boolean,
+    showSettings: Boolean,
+    onShowSettingsChanged: (Boolean) -> Unit,
     onMove: (Int, Int) -> Unit,
     onScroll: (Int, Int) -> Unit,
     onGestureTap: (Int) -> Unit,
@@ -110,7 +112,6 @@ fun TouchpadScreen(
     onUpdateSettings: (TouchpadSettings) -> Unit,
     onBackendChanged: (BackendPreference) -> Unit,
 ) {
-    var showSettings by remember { mutableStateOf(false) }
     // Default collapsed in landscape so the top edge stays pure touchpad; resets cleanly on rotation.
     var headerExpanded by remember(isLandscape) { mutableStateOf(!isLandscape) }
     val isConnected = connectionState is ConnectionState.Connected
@@ -152,7 +153,7 @@ fun TouchpadScreen(
                     onGestureTap = onGestureTap,
                     onConnect = onConnect,
                     onRequestShizukuPermission = onRequestShizukuPermission,
-                    onOpenSettings = { showSettings = true },
+                    onOpenSettings = { onShowSettingsChanged(true) },
                     modifier = Modifier.fillMaxSize(),
                 )
             }
@@ -174,7 +175,7 @@ fun TouchpadScreen(
                         onGestureTap = onGestureTap,
                         onConnect = onConnect,
                         onRequestShizukuPermission = onRequestShizukuPermission,
-                        onOpenSettings = { showSettings = true },
+                        onOpenSettings = { onShowSettingsChanged(true) },
                         modifier = Modifier
                             .fillMaxWidth()
                             .weight(1f),
@@ -219,7 +220,7 @@ fun TouchpadScreen(
                         onGestureTap = onGestureTap,
                         onConnect = onConnect,
                         onRequestShizukuPermission = onRequestShizukuPermission,
-                        onOpenSettings = { showSettings = true },
+                        onOpenSettings = { onShowSettingsChanged(true) },
                         modifier = Modifier
                             .fillMaxHeight()
                             .weight(1f),
@@ -244,7 +245,7 @@ fun TouchpadScreen(
                         onGestureTap = onGestureTap,
                         onConnect = onConnect,
                         onRequestShizukuPermission = onRequestShizukuPermission,
-                        onOpenSettings = { showSettings = true },
+                        onOpenSettings = { onShowSettingsChanged(true) },
                         modifier = Modifier
                             .fillMaxHeight()
                             .weight(1f),
@@ -273,7 +274,7 @@ fun TouchpadScreen(
             onBackendChanged = onBackendChanged,
             onConnect = onConnect,
             onDisconnect = onDisconnect,
-            onDismiss = { showSettings = false },
+            onDismiss = { onShowSettingsChanged(false) },
         )
     }
 }

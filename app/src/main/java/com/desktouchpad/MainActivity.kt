@@ -16,6 +16,9 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
@@ -68,8 +71,19 @@ class MainActivity : ComponentActivity() {
                 val isLandscape = configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
 
                 val isImmersive = shouldUseImmersive(settings.immersiveMode, isLandscape)
+                var isSettingsOpen by remember { mutableStateOf(false) }
 
-                LaunchedEffect(isImmersive) {
+                val preserveDesktopFocus =
+                    connectionState is ConnectionState.Connected &&
+                        hasExternalDisplay &&
+                        !isSettingsOpen
+
+                LaunchedEffect(preserveDesktopFocus, isImmersive) {
+                    if (preserveDesktopFocus) {
+                        window.addFlags(WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE)
+                    } else {
+                        window.clearFlags(WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE)
+                    }
                     applyImmersiveMode(isImmersive)
                 }
 
@@ -101,6 +115,8 @@ class MainActivity : ComponentActivity() {
                     hasExternalDisplay = hasExternalDisplay,
                     isLandscape = isLandscape,
                     isImmersive = isImmersive,
+                    showSettings = isSettingsOpen,
+                    onShowSettingsChanged = { isSettingsOpen = it },
                     onMove = backendManager::sendMove,
                     onScroll = backendManager::sendScroll,
                     onGestureTap = backendManager::tapGestureButton,

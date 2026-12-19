@@ -113,6 +113,7 @@ On Android 16, newly created `/dev/uhid` mice spawn on Display 0 (the phone scre
   - `MainActivity.dispatchGenericMotionEvent()` and `MainActivity.dispatchTouchEvent()` swallow all events matching `SOURCE_MOUSE`, `SOURCE_MOUSE_RELATIVE`, or `TOOL_TYPE_MOUSE` (`MouseEventFilter`) before they reach `AndroidComposeView`.
   - Both the touchpad `pointerInput` surface and `TouchpadClickButton` also filter out `PointerType.Mouse` as defense-in-depth.
 - **Edge-gesture exclusion:** The touchpad surface applies `Modifier.systemGestureExclusion()` (API 29+) so swiping near screen edges does not trigger Android's Back gesture.
+- **Desktop Focus Preservation (`FLAG_NOT_FOCUSABLE`):** While the virtual mouse is `Connected`, an external display is attached, and the Settings sheet is closed, `MainActivity` applies `WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE`. Touch input continues normally on the phone screen without stealing window, popup, or keyboard focus from the external Desktop display (keeping right-click context menus open when moving the cursor into them).
 - **Immersive Full-Screen Mode (`ImmersiveMode`):** Hides Android status and navigation bars (`BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE`) while respecting display cutouts (`WindowInsets.displayCutout`). Configurable as `Landscape` *(default)*, `Always`, or `Off`.
 - **Keep Screen Awake:** Dynamically applies `WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON` whenever `Keep Screen Awake` is enabled and the virtual mouse is `Connected`.
 
