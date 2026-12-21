@@ -28,6 +28,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.desktouchpad.BuildConfig
+import com.desktouchpad.model.AppTheme
 import com.desktouchpad.model.BackendPreference
 import com.desktouchpad.model.ClickBarPosition
 import com.desktouchpad.model.ConnectionState
@@ -117,6 +118,37 @@ fun SettingsSheet(
                     }
                 }
             }
+
+            HorizontalDivider(color = MaterialTheme.colorScheme.outline)
+
+            // Appearance / Theme
+            Text(
+                text = "Theme",
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Medium,
+            )
+            FlowRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                AppTheme.entries.forEach { appTheme ->
+                    FilterChip(
+                        selected = settings.theme == appTheme,
+                        onClick = { onUpdateSettings(settings.copy(theme = appTheme)) },
+                        label = { Text(appTheme.displayName) },
+                    )
+                }
+            }
+            val themeDescription = when (settings.theme) {
+                AppTheme.MIDNIGHT -> "Deep dark slate touchpad with subtle blue highlights."
+                AppTheme.RETRO_BEIGE -> "Vintage off-white beige hardware mouse palette with matte plastic bevels."
+                AppTheme.SALMON -> "Dark and light salmon palette with subtle salmon scales, emblem watermark, and water ripples."
+            }
+            Text(
+                text = themeDescription,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
 
             HorizontalDivider(color = MaterialTheme.colorScheme.outline)
 

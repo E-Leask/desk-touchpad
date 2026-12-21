@@ -121,8 +121,13 @@ On Android 16, newly created `/dev/uhid` mice spawn on Display 0 (the phone scre
 
 ## 5. User Interface & Settings
 
-### 5.1 Main Screen Layout
-Edge-to-edge dark Material 3 layout (`DeskTouchpadTheme`) maximizing usable touchpad area:
+### 5.1 Main Screen Layout & Themes
+Edge-to-edge Material 3 layout (`DeskTouchpadTheme`) supporting **3 selectable themes** (`AppTheme`):
+- **Midnight** *(default)*: Dark slate/navy palette with subtle dot grid and soft blue touch rings.
+- **Retro Beige**: Light theme inspired by classic 1990s beige/off-white desktop computer mice—warm putty/off-white surfaces, molded plastic bevel highlights, tighter vintage corner radii, matte stipple texture, retro teal-slate accent, and dark Android system bar icons.
+- **Salmon**: Dark and light salmon (`#3A1D1C` / `#562B28` / `#E9967A` DarkSalmon / `#FFA07A` LightSalmon) palette with overlapping salmon-scale touchpad texture, subtle centered salmon silhouette watermark, and double water-ripple touch rings.
+
+The main screen maximizes usable touchpad area:
 1. **Main Touchpad Surface** (extends full height to the top edge of the screen):
    - Subtle tactile dot grid with touch-contact indicator rings for active fingers.
    - **Collapsible Floating Corner Header Pill** anchored in the top-right corner of the touchpad (or top-left when the click bar is docked on the Right):
@@ -137,6 +142,7 @@ Edge-to-edge dark Material 3 layout (`DeskTouchpadTheme`) maximizing usable touc
 
 | Setting | Type | Default | Range / Options |
 | :--- | :--- | :--- | :--- |
+| Theme | `Enum` | `MIDNIGHT` | `Midnight`, `Retro Beige`, `Salmon` |
 | Immersive Full-Screen | `Enum` | `LANDSCAPE` | `Landscape`, `Always`, `Off` |
 | Landscape Click Bar Position | `Enum` | `LEFT` | `Bottom`, `Left`, `Right`, `Hidden` |
 | Portrait Click Bar Position | `Enum` | `BOTTOM` | `Bottom`, `Left`, `Right`, `Hidden` |

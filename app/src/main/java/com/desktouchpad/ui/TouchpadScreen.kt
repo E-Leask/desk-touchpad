@@ -56,8 +56,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerId
 import androidx.compose.ui.input.pointer.PointerType
@@ -74,23 +81,14 @@ import com.desktouchpad.input.TouchAction
 import com.desktouchpad.input.TouchPoint
 import com.desktouchpad.input.TouchpadGestureEngine
 import com.desktouchpad.input.TouchpadListener
+import com.desktouchpad.model.AppTheme
 import com.desktouchpad.model.BackendPreference
 import com.desktouchpad.model.ClickBarPosition
 import com.desktouchpad.model.ConnectionState
 import com.desktouchpad.model.MouseButton
 import com.desktouchpad.model.TouchpadSettings
-import com.desktouchpad.ui.theme.AccentAmber
-import com.desktouchpad.ui.theme.AccentGreen
-import com.desktouchpad.ui.theme.AccentRed
-import com.desktouchpad.ui.theme.BorderSubtle
-import com.desktouchpad.ui.theme.SurfaceButton
-import com.desktouchpad.ui.theme.SurfaceButtonPressed
-import com.desktouchpad.ui.theme.SurfaceDeep
-import com.desktouchpad.ui.theme.SurfacePad
-
-private val GridDotColor = Color(0x1AFFFFFF)
-private val TouchOuterColor = Color(0x3360A5FA)
-private val TouchInnerColor = Color(0xCC93C5FD)
+import com.desktouchpad.ui.theme.LocalTouchpadPalette
+import com.desktouchpad.ui.theme.TouchpadPalette
 
 @Composable
 fun TouchpadScreen(
@@ -112,6 +110,7 @@ fun TouchpadScreen(
     onUpdateSettings: (TouchpadSettings) -> Unit,
     onBackendChanged: (BackendPreference) -> Unit,
 ) {
+    val palette = LocalTouchpadPalette.current
     // Default collapsed in landscape so the top edge stays pure touchpad; resets cleanly on rotation.
     var headerExpanded by remember(isLandscape) { mutableStateOf(!isLandscape) }
     val isConnected = connectionState is ConnectionState.Connected
@@ -132,7 +131,7 @@ fun TouchpadScreen(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(SurfaceDeep)
+            .background(palette.surfaceDeep)
             .windowInsetsPadding(insets)
             .padding(horizontal = outerHorizontalPadding, vertical = outerVerticalPadding),
     ) {
@@ -298,6 +297,7 @@ private fun TouchpadSurfaceBox(
     onOpenSettings: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val palette = LocalTouchpadPalette.current
     val density = LocalDensity.current.density
     val view = LocalView.current
     val latestSettings by rememberUpdatedState(settings)
@@ -335,11 +335,17 @@ private fun TouchpadSurfaceBox(
         }
     }
 
+    val padShape = RoundedCornerShape(palette.padCornerRadius)
+
     Box(
         modifier = modifier
-            .clip(RoundedCornerShape(18.dp))
-            .background(SurfacePad)
-            .border(1.dp, BorderSubtle, RoundedCornerShape(18.dp))
+            .clip(padShape)
+            .background(palette.surfacePad)
+            .border(
+                width = if (palette.theme == AppTheme.RETRO_BEIGE) 1.5.dp else 1.dp,
+                color = palette.borderSubtle,
+                shape = padShape,
+            )
             .systemGestureExclusion(),
     ) {
         // Native Compose touch surface so Compose's HitPathTracker isolates pointers cleanly
@@ -419,30 +425,33 @@ private fun TouchpadSurfaceBox(
                     }
                 },
         ) {
-            // Subtle tactile dot grid across the touchpad surface.
-            val spacing = 28.dp.toPx()
-            val dotRadius = 1.25.dp.toPx()
-            var y = spacing * 0.5f
-            while (y < size.height) {
-                var x = spacing * 0.5f
-                while (x < size.width) {
-                    drawCircle(
-                        color = GridDotColor,
-                        radius = dotRadius,
-                        center = Offset(x, y),
-                    )
-                    x += spacing
+            when (palette.theme) {
+                AppTheme.MIDNIGHT -> drawDotGrid(palette, spacingDp = 28.dp, dotRadiusDp = 1.25.dp)
+                AppTheme.RETRO_BEIGE -> {
+                    drawRetroBeigeSurface(palette)
                 }
-                y += spacing
+                AppTheme.SALMON -> {
+                    drawSalmonScalePattern(palette)
+                    drawSalmonWatermark(palette)
+                }
             }
 
-            // Subtle touch contact rings.
+            // Touch contact indicators
             val outerRadius = 26.dp.toPx()
             val innerRadius = 6.dp.toPx()
             for (touch in activeTouches) {
                 val center = Offset(touch.x, touch.y)
-                drawCircle(color = TouchOuterColor, radius = outerRadius, center = center)
-                drawCircle(color = TouchInnerColor, radius = innerRadius, center = center)
+                if (palette.theme == AppTheme.SALMON) {
+                    // Double water-ripple ring for Salmon theme
+                    drawCircle(
+                        color = palette.accent.copy(alpha = 0.35f),
+                        radius = 34.dp.toPx(),
+                        center = center,
+                        style = Stroke(width = 1.5.dp.toPx()),
+                    )
+                }
+                drawCircle(color = palette.touchOuter, radius = outerRadius, center = center)
+                drawCircle(color = palette.touchInner, radius = innerRadius, center = center)
             }
         }
 
@@ -466,7 +475,9 @@ private fun TouchpadSurfaceBox(
             Text(
                 text = "1-finger move/tap · 2-finger scroll/right-click · 3-finger middle-click",
                 style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f),
+                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(
+                    alpha = if (palette.isLight) 0.55f else 0.38f,
+                ),
                 textAlign = TextAlign.Center,
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
@@ -484,6 +495,137 @@ private fun TouchpadSurfaceBox(
     }
 }
 
+private fun DrawScope.drawDotGrid(
+    palette: TouchpadPalette,
+    spacingDp: Dp,
+    dotRadiusDp: Dp,
+) {
+    val spacing = spacingDp.toPx()
+    val dotRadius = dotRadiusDp.toPx()
+    var y = spacing * 0.5f
+    while (y < size.height) {
+        var x = spacing * 0.5f
+        while (x < size.width) {
+            drawCircle(
+                color = palette.gridDot,
+                radius = dotRadius,
+                center = Offset(x, y),
+            )
+            x += spacing
+        }
+        y += spacing
+    }
+}
+
+private fun DrawScope.drawRetroBeigeSurface(palette: TouchpadPalette) {
+    // Subtle vintage matte-plastic micro-stipple texture
+    drawDotGrid(palette, spacingDp = 24.dp, dotRadiusDp = 1.0.dp)
+
+    // Subtle inset molded-plastic bevel frame along top/left highlight and bottom/right groove
+    val inset = 3.dp.toPx()
+    val corner = (palette.padCornerRadius - 2.dp).coerceAtLeast(2.dp).toPx()
+    palette.borderHighlight?.let { highlight ->
+        drawRoundRect(
+            color = highlight.copy(alpha = 0.7f),
+            topLeft = Offset(inset, inset),
+            size = Size(size.width - inset * 2f, size.height - inset * 2f),
+            cornerRadius = CornerRadius(corner, corner),
+            style = Stroke(width = 1.25.dp.toPx()),
+        )
+    }
+}
+
+private fun DrawScope.drawSalmonScalePattern(palette: TouchpadPalette) {
+    // Subtle overlapping fish-scale scallop pattern across the touchpad
+    val scaleRadius = 22.dp.toPx()
+    val rowStep = scaleRadius * 0.85f
+    val colStep = scaleRadius * 2f
+    val strokeWidth = 1.dp.toPx()
+
+    var row = 0
+    var y = 0f
+    while (y < size.height + scaleRadius) {
+        val xOffset = if (row % 2 == 0) 0f else scaleRadius
+        var x = -scaleRadius + xOffset
+        while (x < size.width + scaleRadius) {
+            drawArc(
+                color = palette.gridDot,
+                startAngle = 20f,
+                sweepAngle = 140f,
+                useCenter = false,
+                topLeft = Offset(x - scaleRadius, y - scaleRadius),
+                size = Size(scaleRadius * 2f, scaleRadius * 2f),
+                style = Stroke(width = strokeWidth, cap = StrokeCap.Round),
+            )
+            x += colStep
+        }
+        y += rowStep
+        row++
+    }
+}
+
+private fun DrawScope.drawSalmonWatermark(palette: TouchpadPalette) {
+    // Minimalist salmon silhouette centered subtly on the touchpad
+    val cx = size.width * 0.5f
+    val cy = size.height * 0.5f
+    val w = minOf(size.width * 0.42f, 152.dp.toPx())
+    val h = w * 0.34f
+
+    val bodyPath = Path().apply {
+        // Nose (right) -> dorsal curve -> tail peduncle -> forked tail -> belly -> nose
+        moveTo(cx + w * 0.45f, cy)
+        cubicTo(
+            cx + w * 0.25f, cy - h * 0.62f,
+            cx - w * 0.08f, cy - h * 0.55f,
+            cx - w * 0.27f, cy - h * 0.14f,
+        )
+        // Upper tail fork
+        lineTo(cx - w * 0.47f, cy - h * 0.46f)
+        quadraticTo(cx - w * 0.38f, cy, cx - w * 0.47f, cy + h * 0.46f)
+        // Lower tail peduncle
+        lineTo(cx - w * 0.27f, cy + h * 0.14f)
+        // Belly curve back to nose
+        cubicTo(
+            cx - w * 0.08f, cy + h * 0.55f,
+            cx + w * 0.25f, cy + h * 0.62f,
+            cx + w * 0.45f, cy,
+        )
+        close()
+    }
+
+    val dorsalFin = Path().apply {
+        moveTo(cx + w * 0.08f, cy - h * 0.45f)
+        lineTo(cx - w * 0.04f, cy - h * 0.78f)
+        lineTo(cx - w * 0.14f, cy - h * 0.39f)
+        close()
+    }
+
+    val fillColor = palette.accent.copy(alpha = 0.09f)
+    val strokeColor = palette.accent.copy(alpha = 0.20f)
+    val stroke = Stroke(width = 1.5.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
+
+    drawPath(bodyPath, color = fillColor)
+    drawPath(dorsalFin, color = fillColor)
+    drawPath(bodyPath, color = strokeColor, style = stroke)
+    drawPath(dorsalFin, color = strokeColor, style = stroke)
+
+    // Gill arc & subtle eye dot
+    drawArc(
+        color = strokeColor,
+        startAngle = 125f,
+        sweepAngle = 110f,
+        useCenter = false,
+        topLeft = Offset(cx + w * 0.14f, cy - h * 0.28f),
+        size = Size(w * 0.14f, h * 0.56f),
+        style = Stroke(width = 1.25.dp.toPx(), cap = StrokeCap.Round),
+    )
+    drawCircle(
+        color = strokeColor,
+        radius = 2.2.dp.toPx(),
+        center = Offset(cx + w * 0.31f, cy - h * 0.08f),
+    )
+}
+
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun FloatingCornerHeader(
@@ -498,15 +640,16 @@ private fun FloatingCornerHeader(
     onOpenSettings: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val palette = LocalTouchpadPalette.current
     val isConnected = connectionState is ConnectionState.Connected
     val view = LocalView.current
 
     val dotColor = when (connectionState) {
-        is ConnectionState.Connected -> AccentGreen
-        is ConnectionState.Connecting -> AccentAmber
-        is ConnectionState.ShizukuPermissionRequired -> AccentAmber
-        is ConnectionState.Error -> AccentRed
-        is ConnectionState.Disconnected -> Color(0xFF64748B)
+        is ConnectionState.Connected -> palette.statusGreen
+        is ConnectionState.Connecting -> palette.statusAmber
+        is ConnectionState.ShizukuPermissionRequired -> palette.statusAmber
+        is ConnectionState.Error -> palette.statusRed
+        is ConnectionState.Disconnected -> palette.statusDisconnected
     }
 
     val chevronIcon = when {
@@ -539,16 +682,16 @@ private fun FloatingCornerHeader(
                         onClick = onJumpToDesktop,
                         shape = RoundedCornerShape(999.dp),
                         color = if (hasExternalDisplay) {
-                            MaterialTheme.colorScheme.primary.copy(alpha = 0.22f)
+                            MaterialTheme.colorScheme.primary.copy(alpha = 0.20f)
                         } else {
-                            SurfacePad
+                            palette.surfacePad
                         },
                         border = BorderStroke(
                             1.dp,
                             if (hasExternalDisplay) {
                                 MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)
                             } else {
-                                BorderSubtle
+                                palette.borderSubtle
                             },
                         ),
                     ) {
@@ -640,8 +783,8 @@ private fun FloatingCornerHeader(
     Surface(
         modifier = modifier,
         shape = RoundedCornerShape(999.dp),
-        color = SurfaceButton.copy(alpha = if (expanded) 0.90f else 0.72f),
-        border = BorderStroke(1.dp, BorderSubtle.copy(alpha = 0.9f)),
+        color = palette.surfaceButton.copy(alpha = if (expanded) 0.92f else 0.78f),
+        border = BorderStroke(1.dp, palette.borderSubtle.copy(alpha = 0.9f)),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             if (anchorStart) {
@@ -663,12 +806,14 @@ private fun ConnectionOverlay(
     onOpenSettings: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val palette = LocalTouchpadPalette.current
+
     Card(
         modifier = modifier
             .fillMaxWidth()
             .padding(24.dp),
-        colors = CardDefaults.cardColors(containerColor = SurfaceButton.copy(alpha = 0.96f)),
-        border = BorderStroke(1.dp, BorderSubtle),
+        colors = CardDefaults.cardColors(containerColor = palette.surfaceButton.copy(alpha = 0.96f)),
+        border = BorderStroke(1.dp, palette.borderSubtle),
         shape = RoundedCornerShape(20.dp),
     ) {
         Column(
@@ -710,7 +855,7 @@ private fun ConnectionOverlay(
                         text = connectionState.title,
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.SemiBold,
-                        color = AccentRed,
+                        color = palette.statusRed,
                         textAlign = TextAlign.Center,
                     )
                     Text(
@@ -833,25 +978,47 @@ private fun TouchpadClickButton(
     onPressedChanged: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val palette = LocalTouchpadPalette.current
     var pressed by remember { mutableStateOf(false) }
     val view = LocalView.current
     val latestOnPressedChanged by rememberUpdatedState(onPressedChanged)
     val latestHapticEnabled by rememberUpdatedState(hapticEnabled)
+    val buttonShape = RoundedCornerShape(palette.buttonCornerRadius)
 
     Box(
         modifier = modifier
-            .clip(RoundedCornerShape(16.dp))
+            .clip(buttonShape)
             .background(
                 when {
-                    !enabled -> SurfaceButton.copy(alpha = 0.45f)
-                    pressed -> SurfaceButtonPressed
-                    else -> SurfaceButton
+                    !enabled -> palette.surfaceButton.copy(alpha = 0.45f)
+                    pressed -> palette.surfaceButtonPressed
+                    else -> palette.surfaceButton
                 }
             )
+            .drawWithContent {
+                drawContent()
+                // Subtle raised plastic highlight edge for Retro Beige buttons when unpressed
+                val highlight = palette.borderHighlight
+                if (highlight != null && enabled && !pressed) {
+                    val strokePx = 1.5.dp.toPx()
+                    drawLine(
+                        color = highlight.copy(alpha = 0.85f),
+                        start = Offset(strokePx, strokePx),
+                        end = Offset(size.width - strokePx, strokePx),
+                        strokeWidth = strokePx,
+                    )
+                    drawLine(
+                        color = highlight.copy(alpha = 0.65f),
+                        start = Offset(strokePx, strokePx),
+                        end = Offset(strokePx, size.height - strokePx),
+                        strokeWidth = strokePx,
+                    )
+                }
+            }
             .border(
-                width = 1.dp,
-                color = if (pressed && enabled) MaterialTheme.colorScheme.primary else BorderSubtle,
-                shape = RoundedCornerShape(16.dp),
+                width = if (palette.theme == AppTheme.RETRO_BEIGE) 1.5.dp else 1.dp,
+                color = if (pressed && enabled) MaterialTheme.colorScheme.primary else palette.borderSubtle,
+                shape = buttonShape,
             )
             .pointerInput(enabled) {
                 if (!enabled) return@pointerInput
@@ -900,10 +1067,10 @@ private fun TouchpadClickButton(
             style = MaterialTheme.typography.titleSmall,
             fontWeight = FontWeight.Medium,
             textAlign = TextAlign.Center,
-            color = if (enabled) {
-                MaterialTheme.colorScheme.onSurface
-            } else {
-                MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
+            color = when {
+                !enabled -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
+                pressed && palette.theme == AppTheme.SALMON -> MaterialTheme.colorScheme.onPrimary
+                else -> MaterialTheme.colorScheme.onSurface
             },
         )
     }

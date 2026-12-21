@@ -20,6 +20,10 @@ class SettingsStore(context: Context) {
             prefs.getString(KEY_IMMERSIVE_MODE, null),
             ImmersiveMode.LANDSCAPE,
         )
+        val appTheme = parseEnum(
+            prefs.getString(KEY_APP_THEME, null),
+            AppTheme.MIDNIGHT,
+        )
         val portraitPos = parseEnum(
             prefs.getString(KEY_PORTRAIT_CLICK_BAR_POS, null),
             ClickBarPosition.BOTTOM,
@@ -37,6 +41,7 @@ class SettingsStore(context: Context) {
             tapToClick = prefs.getBoolean(KEY_TAP_TO_CLICK, true),
             hapticFeedback = prefs.getBoolean(KEY_HAPTIC_FEEDBACK, true),
             keepScreenOn = prefs.getBoolean(KEY_KEEP_SCREEN_ON, true),
+            theme = appTheme,
             immersiveMode = immersive,
             portraitClickBarPosition = portraitPos,
             landscapeClickBarPosition = landscapePos,
@@ -58,6 +63,7 @@ class SettingsStore(context: Context) {
             .putBoolean(KEY_TAP_TO_CLICK, settings.tapToClick)
             .putBoolean(KEY_HAPTIC_FEEDBACK, settings.hapticFeedback)
             .putBoolean(KEY_KEEP_SCREEN_ON, settings.keepScreenOn)
+            .putString(KEY_APP_THEME, settings.theme.name)
             .putString(KEY_IMMERSIVE_MODE, settings.immersiveMode.name)
             .putString(KEY_PORTRAIT_CLICK_BAR_POS, settings.portraitClickBarPosition.name)
             .putString(KEY_LANDSCAPE_CLICK_BAR_POS, settings.landscapeClickBarPosition.name)
@@ -84,6 +90,7 @@ class SettingsStore(context: Context) {
         const val KEY_TAP_TO_CLICK = "tap_to_click"
         const val KEY_HAPTIC_FEEDBACK = "haptic_feedback"
         const val KEY_KEEP_SCREEN_ON = "keep_screen_on"
+        const val KEY_APP_THEME = "app_theme"
         const val KEY_IMMERSIVE_MODE = "immersive_mode"
         const val KEY_PORTRAIT_CLICK_BAR_POS = "portrait_click_bar_position"
         const val KEY_LANDSCAPE_CLICK_BAR_POS = "landscape_click_bar_position"

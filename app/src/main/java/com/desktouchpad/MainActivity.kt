@@ -24,6 +24,7 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import com.desktouchpad.input.MouseEventFilter
+import com.desktouchpad.model.AppTheme
 import com.desktouchpad.model.ConnectionState
 import com.desktouchpad.model.ImmersiveMode
 import com.desktouchpad.model.SettingsStore
@@ -31,6 +32,7 @@ import com.desktouchpad.model.TouchpadSettings
 import com.desktouchpad.uhid.MouseBackendManager
 import com.desktouchpad.ui.TouchpadScreen
 import com.desktouchpad.ui.theme.DeskTouchpadTheme
+import com.desktouchpad.ui.theme.paletteFor
 import kotlinx.coroutines.flow.MutableStateFlow
 
 class MainActivity : ComponentActivity() {
@@ -63,13 +65,13 @@ class MainActivity : ComponentActivity() {
         displayManager.registerDisplayListener(displayListener, Handler(Looper.getMainLooper()))
 
         setContent {
-            DeskTouchpadTheme {
-                val connectionState by backendManager.state.collectAsState()
-                val settings by settingsFlow.collectAsState()
-                val hasExternalDisplay by hasExternalDisplayFlow.collectAsState()
-                val configuration = LocalConfiguration.current
-                val isLandscape = configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+            val connectionState by backendManager.state.collectAsState()
+            val settings by settingsFlow.collectAsState()
+            val hasExternalDisplay by hasExternalDisplayFlow.collectAsState()
+            val configuration = LocalConfiguration.current
+            val isLandscape = configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
 
+            DeskTouchpadTheme(appTheme = settings.theme) {
                 val isImmersive = shouldUseImmersive(settings.immersiveMode, isLandscape)
                 var isSettingsOpen by remember { mutableStateOf(false) }
 
@@ -78,13 +80,13 @@ class MainActivity : ComponentActivity() {
                         hasExternalDisplay &&
                         !isSettingsOpen
 
-                LaunchedEffect(preserveDesktopFocus, isImmersive) {
+                LaunchedEffect(preserveDesktopFocus, isImmersive, settings.theme) {
                     if (preserveDesktopFocus) {
                         window.addFlags(WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE)
                     } else {
                         window.clearFlags(WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE)
                     }
-                    applyImmersiveMode(isImmersive)
+                    applySystemBarAppearance(isImmersive, settings.theme)
                 }
 
                 LaunchedEffect(settings.keepScreenOn, connectionState) {
@@ -146,7 +148,8 @@ class MainActivity : ComponentActivity() {
         super.onWindowFocusChanged(hasFocus)
         if (hasFocus) {
             val isLandscape = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
-            applyImmersiveMode(shouldUseImmersive(settingsFlow.value.immersiveMode, isLandscape))
+            val current = settingsFlow.value
+            applySystemBarAppearance(shouldUseImmersive(current.immersiveMode, isLandscape), current.theme)
         }
     }
 
@@ -188,11 +191,14 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private fun applyImmersiveMode(enabled: Boolean) {
+    private fun applySystemBarAppearance(immersive: Boolean, theme: AppTheme) {
+        val isLight = paletteFor(theme).isLight
         val controller = WindowCompat.getInsetsController(window, window.decorView)
+        controller.isAppearanceLightStatusBars = isLight
+        controller.isAppearanceLightNavigationBars = isLight
         controller.systemBarsBehavior =
             WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-        if (enabled) {
+        if (immersive) {
             controller.hide(WindowInsetsCompat.Type.systemBars())
         } else {
             controller.show(WindowInsetsCompat.Type.systemBars())

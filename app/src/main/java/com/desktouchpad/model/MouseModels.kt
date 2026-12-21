@@ -41,6 +41,12 @@ enum class ImmersiveMode(val displayName: String) {
     OFF("Off"),
 }
 
+enum class AppTheme(val displayName: String) {
+    MIDNIGHT("Midnight"),
+    RETRO_BEIGE("Retro Beige"),
+    SALMON("Salmon"),
+}
+
 sealed interface ConnectionState {
     data object Disconnected : ConnectionState
     data class Connecting(val detail: String = "Creating virtual mouse…") : ConnectionState
@@ -61,6 +67,7 @@ data class TouchpadSettings(
     val tapToClick: Boolean = true,
     val hapticFeedback: Boolean = true,
     val keepScreenOn: Boolean = true,
+    val theme: AppTheme = AppTheme.MIDNIGHT,
     val immersiveMode: ImmersiveMode = ImmersiveMode.LANDSCAPE,
     val portraitClickBarPosition: ClickBarPosition = ClickBarPosition.BOTTOM,
     val landscapeClickBarPosition: ClickBarPosition = ClickBarPosition.LEFT,
