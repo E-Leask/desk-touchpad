@@ -124,7 +124,7 @@ On Android 16, newly created `/dev/uhid` mice spawn on Display 0 (the phone scre
 ### 5.1 Main Screen Layout & Themes
 Edge-to-edge Material 3 layout (`DeskTouchpadTheme`) supporting **3 selectable themes** (`AppTheme`):
 - **Midnight** *(default)*: Dark slate/navy palette with subtle dot grid and soft blue touch rings.
-- **Retro Beige**: Light theme inspired by classic 1990s beige/off-white desktop computer mice—warm putty/off-white surfaces, molded plastic bevel highlights, tighter vintage corner radii, matte stipple texture, retro teal-slate accent, and dark Android system bar icons.
+- **Retro Beige**: Light theme inspired by classic 1990s beige/off-white desktop computer mice—warm putty/off-white surfaces, molded plastic bevel highlights, tighter vintage corner radii, matte stipple texture, DOS-style terminal typography (`VT323`, SIL OFL 1.1), retro teal-slate accent, and dark Android system bar icons.
 - **Salmon**: Dark and light salmon (`#3A1D1C` / `#562B28` / `#E9967A` DarkSalmon / `#FFA07A` LightSalmon) palette with overlapping salmon-scale touchpad texture, subtle centered salmon silhouette watermark, and double water-ripple touch rings.
 
 The main screen maximizes usable touchpad area:

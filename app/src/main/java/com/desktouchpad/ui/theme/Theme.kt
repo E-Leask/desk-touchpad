@@ -2,6 +2,7 @@ package com.desktouchpad.ui.theme
 
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
@@ -9,9 +10,91 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.desktouchpad.R
 import com.desktouchpad.model.AppTheme
+
+private val DosFontFamily = FontFamily(
+    Font(R.font.vt323_regular, FontWeight.Normal),
+    Font(R.font.vt323_regular, FontWeight.Medium),
+    Font(R.font.vt323_regular, FontWeight.SemiBold),
+    Font(R.font.vt323_regular, FontWeight.Bold),
+)
+
+private val DefaultTypography = Typography()
+
+// VT323 has a compact retro glyph height, so scale styles slightly upward for crisp legibility.
+private val RetroDosTypography = Typography(
+    titleLarge = TextStyle(
+        fontFamily = DosFontFamily,
+        fontWeight = FontWeight.Normal,
+        fontSize = 28.sp,
+        lineHeight = 32.sp,
+        letterSpacing = 0.5.sp,
+    ),
+    titleMedium = TextStyle(
+        fontFamily = DosFontFamily,
+        fontWeight = FontWeight.Normal,
+        fontSize = 22.sp,
+        lineHeight = 26.sp,
+        letterSpacing = 0.5.sp,
+    ),
+    titleSmall = TextStyle(
+        fontFamily = DosFontFamily,
+        fontWeight = FontWeight.Normal,
+        fontSize = 20.sp,
+        lineHeight = 24.sp,
+        letterSpacing = 0.6.sp,
+    ),
+    bodyLarge = TextStyle(
+        fontFamily = DosFontFamily,
+        fontWeight = FontWeight.Normal,
+        fontSize = 20.sp,
+        lineHeight = 24.sp,
+        letterSpacing = 0.4.sp,
+    ),
+    bodyMedium = TextStyle(
+        fontFamily = DosFontFamily,
+        fontWeight = FontWeight.Normal,
+        fontSize = 19.sp,
+        lineHeight = 22.sp,
+        letterSpacing = 0.4.sp,
+    ),
+    bodySmall = TextStyle(
+        fontFamily = DosFontFamily,
+        fontWeight = FontWeight.Normal,
+        fontSize = 16.sp,
+        lineHeight = 19.sp,
+        letterSpacing = 0.3.sp,
+    ),
+    labelLarge = TextStyle(
+        fontFamily = DosFontFamily,
+        fontWeight = FontWeight.Normal,
+        fontSize = 19.sp,
+        lineHeight = 22.sp,
+        letterSpacing = 0.5.sp,
+    ),
+    labelMedium = TextStyle(
+        fontFamily = DosFontFamily,
+        fontWeight = FontWeight.Normal,
+        fontSize = 17.sp,
+        lineHeight = 20.sp,
+        letterSpacing = 0.5.sp,
+    ),
+    labelSmall = TextStyle(
+        fontFamily = DosFontFamily,
+        fontWeight = FontWeight.Normal,
+        fontSize = 15.sp,
+        lineHeight = 18.sp,
+        letterSpacing = 0.4.sp,
+    ),
+)
 
 @Immutable
 data class TouchpadPalette(
@@ -34,6 +117,7 @@ data class TouchpadPalette(
     val padCornerRadius: Dp,
     val buttonCornerRadius: Dp,
     val colorScheme: ColorScheme,
+    val typography: Typography,
 )
 
 private val MidnightPalette = TouchpadPalette(
@@ -67,6 +151,7 @@ private val MidnightPalette = TouchpadPalette(
         onSurfaceVariant = Color(0xFF94A3B8),
         outline = Color(0xFF242D3D),
     ),
+    typography = DefaultTypography,
 )
 
 // Classic 1990s off-white / warm putty beige desktop computer mouse aesthetic.
@@ -101,6 +186,7 @@ private val RetroBeigePalette = TouchpadPalette(
         onSurfaceVariant = Color(0xFF5D5547),
         outline = Color(0xFF9E9580),
     ),
+    typography = RetroDosTypography,
 )
 
 // Dark & Light Salmon theme with subtle salmon-scale and water-ripple accents.
@@ -135,6 +221,7 @@ private val SalmonPalette = TouchpadPalette(
         onSurfaceVariant = Color(0xFFF5BCAE),
         outline = Color(0xFF9E5850),
     ),
+    typography = DefaultTypography,
 )
 
 val LocalTouchpadPalette = staticCompositionLocalOf { MidnightPalette }
@@ -154,6 +241,7 @@ fun DeskTouchpadTheme(
     CompositionLocalProvider(LocalTouchpadPalette provides palette) {
         MaterialTheme(
             colorScheme = palette.colorScheme,
+            typography = palette.typography,
             content = content,
         )
     }
