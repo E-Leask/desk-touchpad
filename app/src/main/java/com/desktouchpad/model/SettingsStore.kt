@@ -54,6 +54,7 @@ class SettingsStore(context: Context) {
             sideClickBarWidthDp = prefs.getFloat(KEY_SIDE_CLICK_BAR_WIDTH, 96f).coerceIn(56f, 160f),
             clickBarGapDp = prefs.getFloat(KEY_CLICK_BAR_GAP, 10f).coerceIn(0f, 28f),
             autoJumpToDesktop = prefs.getBoolean(KEY_AUTO_JUMP_DESKTOP, true),
+            keepDesktopFocus = prefs.getBoolean(KEY_KEEP_DESKTOP_FOCUS, true),
             desktopDirection = direction,
             backendPreference = backend,
         )
@@ -77,6 +78,7 @@ class SettingsStore(context: Context) {
             .putFloat(KEY_SIDE_CLICK_BAR_WIDTH, settings.sideClickBarWidthDp)
             .putFloat(KEY_CLICK_BAR_GAP, settings.clickBarGapDp)
             .putBoolean(KEY_AUTO_JUMP_DESKTOP, settings.autoJumpToDesktop)
+            .putBoolean(KEY_KEEP_DESKTOP_FOCUS, settings.keepDesktopFocus)
             .putString(KEY_DESKTOP_DIRECTION, settings.desktopDirection.name)
             .putString(KEY_BACKEND, settings.backendPreference.name)
             .apply()
@@ -105,6 +107,7 @@ class SettingsStore(context: Context) {
         const val KEY_SIDE_CLICK_BAR_WIDTH = "side_click_bar_width_dp"
         const val KEY_CLICK_BAR_GAP = "click_bar_gap_dp"
         const val KEY_AUTO_JUMP_DESKTOP = "auto_jump_to_desktop"
+        const val KEY_KEEP_DESKTOP_FOCUS = "keep_desktop_focus"
         const val KEY_DESKTOP_DIRECTION = "desktop_direction"
         const val KEY_BACKEND = "backend_preference"
     }

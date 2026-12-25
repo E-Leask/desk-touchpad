@@ -344,6 +344,13 @@ fun SettingsSheet(
                 onCheckedChange = { onUpdateSettings(settings.copy(autoJumpToDesktop = it)) },
             )
 
+            ToggleRow(
+                title = "Keep Desktop Focus",
+                subtitle = "Keep right-click menus and keyboard focus on the external monitor when touching the touchpad",
+                checked = settings.keepDesktopFocus,
+                onCheckedChange = { onUpdateSettings(settings.copy(keepDesktopFocus = it)) },
+            )
+
             Text(
                 text = "Desktop Monitor Position",
                 style = MaterialTheme.typography.titleSmall,

@@ -83,6 +83,7 @@ data class TouchpadSettings(
     val sideClickBarWidthDp: Float = 96f,
     val clickBarGapDp: Float = 10f,
     val autoJumpToDesktop: Boolean = true,
+    val keepDesktopFocus: Boolean = true,
     val desktopDirection: DesktopDirection = DesktopDirection.AUTO,
     val backendPreference: BackendPreference = BackendPreference.AUTO,
 )

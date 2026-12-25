@@ -113,7 +113,7 @@ On Android 16, newly created `/dev/uhid` mice spawn on Display 0 (the phone scre
   - `MainActivity.dispatchGenericMotionEvent()` and `MainActivity.dispatchTouchEvent()` swallow all events matching `SOURCE_MOUSE`, `SOURCE_MOUSE_RELATIVE`, or `TOOL_TYPE_MOUSE` (`MouseEventFilter`) before they reach `AndroidComposeView`.
   - Both the touchpad `pointerInput` surface and `TouchpadClickButton` also filter out `PointerType.Mouse` as defense-in-depth.
 - **Edge-gesture exclusion:** The touchpad surface applies `Modifier.systemGestureExclusion()` (API 29+) so swiping near screen edges does not trigger Android's Back gesture.
-- **Desktop Focus Preservation (`FLAG_NOT_FOCUSABLE`):** While the virtual mouse is `Connected`, an external display is attached, and the Settings sheet is closed, `MainActivity` applies `WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE`. Touch input continues normally on the phone screen without stealing window, popup, or keyboard focus from the external Desktop display (keeping right-click context menus open when moving the cursor into them).
+- **Desktop Focus Preservation (`FLAG_NOT_FOCUSABLE`, focus-handoff aware):** When `Keep Desktop Focus` is enabled, the virtual mouse is `Connected`, an external display is attached, Settings is closed, and `MainActivity` has handed window focus over to the external Desktop display (`onWindowFocusChanged(false)` while still resumed), `MainActivity` applies `WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE`. While DeskTouchpad itself owns focus (`onResume` / `onTopResumedActivityChanged(true)`), `FLAG_NOT_FOCUSABLE` stays cleared to avoid `InputDispatcher` `NO_WINDOW` ANRs. Touch input continues normally on the phone screen without stealing popup or keyboard focus from the Desktop monitor.
 - **Orientation Lock (`OrientationLock`):** Independently locks `MainActivity.requestedOrientation` to `Auto` (`SCREEN_ORIENTATION_UNSPECIFIED`), `Portrait`, `Landscape`, or `Landscape (180°)` (`SCREEN_ORIENTATION_REVERSE_LANDSCAPE`) without restarting the activity or disconnecting `/dev/uhid`.
 - **Immersive Full-Screen Mode (`ImmersiveMode`):** Hides Android status and navigation bars (`BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE`) while respecting display cutouts (`WindowInsets.displayCutout`). Configurable as `Landscape` *(default)*, `Always`, or `Off`.
 - **Keep Screen Awake:** Dynamically applies `WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON` whenever `Keep Screen Awake` is enabled and the virtual mouse is `Connected`.
@@ -159,6 +159,7 @@ The main screen maximizes usable touchpad area:
 | Haptic Feedback | `Boolean` | `true` | On / Off |
 | Keep Screen Awake | `Boolean` | `true` | On / Off |
 | Auto-Jump Cursor to Desktop | `Boolean` | `true` | On / Off |
+| Keep Desktop Focus | `Boolean` | `true` | On / Off |
 | Desktop Monitor Position | `Enum` | `AUTO` | `Auto`, `Right`, `Left`, `Top`, `Bottom` |
 | UHID Mouse Backend | `Enum` | `AUTO` | `Auto`, `Shizuku`, `Root` |
 

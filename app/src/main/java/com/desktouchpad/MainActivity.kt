@@ -44,6 +44,10 @@ class MainActivity : ComponentActivity() {
 
     private val settingsFlow = MutableStateFlow(TouchpadSettings())
     private val hasExternalDisplayFlow = MutableStateFlow(false)
+    // True whenever MainActivity owns window focus (or just resumed), so we never apply
+    // FLAG_NOT_FOCUSABLE while Display 0 expects DeskTouchpad to provide a focused window.
+    private val activityHasFocusFlow = MutableStateFlow(true)
+    private var isResumedActivity: Boolean = false
 
     private val displayListener = object : DisplayManager.DisplayListener {
         override fun onDisplayAdded(displayId: Int) = refreshExternalDisplayState()
@@ -71,6 +75,7 @@ class MainActivity : ComponentActivity() {
             val connectionState by backendManager.state.collectAsState()
             val settings by settingsFlow.collectAsState()
             val hasExternalDisplay by hasExternalDisplayFlow.collectAsState()
+            val activityHasFocus by activityHasFocusFlow.collectAsState()
             val configuration = LocalConfiguration.current
             val isLandscape = configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
 
@@ -78,10 +83,14 @@ class MainActivity : ComponentActivity() {
                 val isImmersive = shouldUseImmersive(settings.immersiveMode, isLandscape)
                 var isSettingsOpen by remember { mutableStateOf(false) }
 
+                // Only disable focusability AFTER focus has handed off to the external Desktop
+                // display (activityHasFocus == false), avoiding InputDispatcher NO_WINDOW ANRs.
                 val preserveDesktopFocus =
-                    connectionState is ConnectionState.Connected &&
+                    settings.keepDesktopFocus &&
+                        connectionState is ConnectionState.Connected &&
                         hasExternalDisplay &&
-                        !isSettingsOpen
+                        !isSettingsOpen &&
+                        !activityHasFocus
 
                 LaunchedEffect(settings.orientationLock) {
                     applyOrientationLock(settings.orientationLock)
@@ -151,12 +160,38 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun onResume() {
+        super.onResume()
+        isResumedActivity = true
+        activityHasFocusFlow.value = true
+    }
+
+    override fun onPause() {
+        isResumedActivity = false
+        activityHasFocusFlow.value = true
+        window.clearFlags(WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE)
+        super.onPause()
+    }
+
+    override fun onTopResumedActivityChanged(isTopResumedActivity: Boolean) {
+        super.onTopResumedActivityChanged(isTopResumedActivity)
+        if (isTopResumedActivity) {
+            activityHasFocusFlow.value = true
+        }
+    }
+
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
         if (hasFocus) {
+            activityHasFocusFlow.value = true
             val isLandscape = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
             val current = settingsFlow.value
             applySystemBarAppearance(shouldUseImmersive(current.immersiveMode, isLandscape), current.theme)
+        } else if (isResumedActivity) {
+            // Focus moved away while DeskTouchpad remains resumed (e.g. user clicked a Desktop
+            // app on the external display). Enable FLAG_NOT_FOCUSABLE so subsequent touches on
+            // the touchpad don't steal focus back or dismiss Desktop right-click menus.
+            activityHasFocusFlow.value = false
         }
     }
 
