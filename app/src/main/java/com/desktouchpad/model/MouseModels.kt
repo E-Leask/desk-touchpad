@@ -47,6 +47,13 @@ enum class AppTheme(val displayName: String) {
     SALMON("Salmon"),
 }
 
+enum class OrientationLock(val displayName: String) {
+    AUTO("Auto"),
+    PORTRAIT("Portrait"),
+    LANDSCAPE("Landscape"),
+    REVERSE_LANDSCAPE("Landscape (180°)"),
+}
+
 sealed interface ConnectionState {
     data object Disconnected : ConnectionState
     data class Connecting(val detail: String = "Creating virtual mouse…") : ConnectionState
@@ -68,6 +75,7 @@ data class TouchpadSettings(
     val hapticFeedback: Boolean = true,
     val keepScreenOn: Boolean = true,
     val theme: AppTheme = AppTheme.MIDNIGHT,
+    val orientationLock: OrientationLock = OrientationLock.AUTO,
     val immersiveMode: ImmersiveMode = ImmersiveMode.LANDSCAPE,
     val portraitClickBarPosition: ClickBarPosition = ClickBarPosition.BOTTOM,
     val landscapeClickBarPosition: ClickBarPosition = ClickBarPosition.LEFT,

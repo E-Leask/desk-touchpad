@@ -1,6 +1,7 @@
 package com.desktouchpad
 
 import android.content.Context
+import android.content.pm.ActivityInfo
 import android.content.res.Configuration
 import android.graphics.Color
 import android.hardware.display.DisplayManager
@@ -27,6 +28,7 @@ import com.desktouchpad.input.MouseEventFilter
 import com.desktouchpad.model.AppTheme
 import com.desktouchpad.model.ConnectionState
 import com.desktouchpad.model.ImmersiveMode
+import com.desktouchpad.model.OrientationLock
 import com.desktouchpad.model.SettingsStore
 import com.desktouchpad.model.TouchpadSettings
 import com.desktouchpad.uhid.MouseBackendManager
@@ -58,6 +60,7 @@ class MainActivity : ComponentActivity() {
 
         settingsStore = SettingsStore(this)
         settingsFlow.value = settingsStore.load()
+        applyOrientationLock(settingsFlow.value.orientationLock)
         backendManager = MouseBackendManager(applicationContext)
 
         displayManager = getSystemService(Context.DISPLAY_SERVICE) as DisplayManager
@@ -79,6 +82,10 @@ class MainActivity : ComponentActivity() {
                     connectionState is ConnectionState.Connected &&
                         hasExternalDisplay &&
                         !isSettingsOpen
+
+                LaunchedEffect(settings.orientationLock) {
+                    applyOrientationLock(settings.orientationLock)
+                }
 
                 LaunchedEffect(preserveDesktopFocus, isImmersive, settings.theme) {
                     if (preserveDesktopFocus) {
@@ -181,6 +188,18 @@ class MainActivity : ComponentActivity() {
         displayManager.unregisterDisplayListener(displayListener)
         backendManager.release()
         super.onDestroy()
+    }
+
+    private fun applyOrientationLock(lock: OrientationLock) {
+        val desired = when (lock) {
+            OrientationLock.AUTO -> ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+            OrientationLock.PORTRAIT -> ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+            OrientationLock.LANDSCAPE -> ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+            OrientationLock.REVERSE_LANDSCAPE -> ActivityInfo.SCREEN_ORIENTATION_REVERSE_LANDSCAPE
+        }
+        if (requestedOrientation != desired) {
+            requestedOrientation = desired
+        }
     }
 
     private fun shouldUseImmersive(mode: ImmersiveMode, isLandscape: Boolean): Boolean {

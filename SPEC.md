@@ -114,6 +114,7 @@ On Android 16, newly created `/dev/uhid` mice spawn on Display 0 (the phone scre
   - Both the touchpad `pointerInput` surface and `TouchpadClickButton` also filter out `PointerType.Mouse` as defense-in-depth.
 - **Edge-gesture exclusion:** The touchpad surface applies `Modifier.systemGestureExclusion()` (API 29+) so swiping near screen edges does not trigger Android's Back gesture.
 - **Desktop Focus Preservation (`FLAG_NOT_FOCUSABLE`):** While the virtual mouse is `Connected`, an external display is attached, and the Settings sheet is closed, `MainActivity` applies `WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE`. Touch input continues normally on the phone screen without stealing window, popup, or keyboard focus from the external Desktop display (keeping right-click context menus open when moving the cursor into them).
+- **Orientation Lock (`OrientationLock`):** Independently locks `MainActivity.requestedOrientation` to `Auto` (`SCREEN_ORIENTATION_UNSPECIFIED`), `Portrait`, `Landscape`, or `Landscape (180°)` (`SCREEN_ORIENTATION_REVERSE_LANDSCAPE`) without restarting the activity or disconnecting `/dev/uhid`.
 - **Immersive Full-Screen Mode (`ImmersiveMode`):** Hides Android status and navigation bars (`BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE`) while respecting display cutouts (`WindowInsets.displayCutout`). Configurable as `Landscape` *(default)*, `Always`, or `Off`.
 - **Keep Screen Awake:** Dynamically applies `WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON` whenever `Keep Screen Awake` is enabled and the virtual mouse is `Connected`.
 
@@ -143,6 +144,7 @@ The main screen maximizes usable touchpad area:
 | Setting | Type | Default | Range / Options |
 | :--- | :--- | :--- | :--- |
 | Theme | `Enum` | `MIDNIGHT` | `Midnight`, `Retro Beige`, `Salmon` |
+| Orientation Lock | `Enum` | `AUTO` | `Auto`, `Portrait`, `Landscape`, `Landscape (180°)` |
 | Immersive Full-Screen | `Enum` | `LANDSCAPE` | `Landscape`, `Always`, `Off` |
 | Landscape Click Bar Position | `Enum` | `LEFT` | `Bottom`, `Left`, `Right`, `Hidden` |
 | Portrait Click Bar Position | `Enum` | `BOTTOM` | `Bottom`, `Left`, `Right`, `Hidden` |

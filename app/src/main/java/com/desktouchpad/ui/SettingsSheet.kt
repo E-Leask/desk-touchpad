@@ -34,6 +34,7 @@ import com.desktouchpad.model.ClickBarPosition
 import com.desktouchpad.model.ConnectionState
 import com.desktouchpad.model.DesktopDirection
 import com.desktouchpad.model.ImmersiveMode
+import com.desktouchpad.model.OrientationLock
 import com.desktouchpad.model.TouchpadSettings
 import java.util.Locale
 import kotlin.math.roundToInt
@@ -153,6 +154,29 @@ fun SettingsSheet(
             HorizontalDivider(color = MaterialTheme.colorScheme.outline)
 
             // Layout & Display
+            Text(
+                text = "Orientation Lock",
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Medium,
+            )
+            FlowRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                OrientationLock.entries.forEach { lock ->
+                    FilterChip(
+                        selected = settings.orientationLock == lock,
+                        onClick = { onUpdateSettings(settings.copy(orientationLock = lock)) },
+                        label = { Text(lock.displayName) },
+                    )
+                }
+            }
+            Text(
+                text = "Lock screen orientation independently of system auto-rotate (handy when resting the phone flat on a desk).",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+
             Text(
                 text = "Immersive Full-Screen",
                 style = MaterialTheme.typography.titleSmall,
